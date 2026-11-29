@@ -61,7 +61,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 18px 20px}
 .votebar .count b{color:var(--acc);font-size:1.6rem;font-variant-numeric:tabular-nums}
 .cands{display:grid;gap:16px;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));height:var(--cand-h,auto)}
 .cand{position:relative;border:0;border-radius:20px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-shadow:0 2px 6px rgba(20,25,45,.08),0 10px 26px rgba(20,25,45,.08);border-top:10px solid var(--c);transition:transform .12s}
-.cand:active{transform:scale(.97)}
+.cand{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}   /* 누른 카드가 티 나지 않게: 눌림 움직임·강조 없음 */
 .cand .no{width:calc(var(--s,120px)*.55);height:calc(var(--s,120px)*.55);border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:900;font-size:calc(var(--s,120px)*.3);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
 .cand .lb{font-size:calc(var(--s,120px)*.12);color:var(--muted);font-weight:700}
 .cand .nm{font-size:calc(var(--s,120px)*.3);font-weight:800;line-height:1.15;text-align:center}
@@ -81,12 +81,13 @@ dialog.ov::backdrop{background:transparent}
 .box h2{margin:0 0 10px;font-size:1.35rem}
 .box p{margin:0 0 14px}
 .box .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
-.pick .no{width:96px;height:96px;margin:4px auto 10px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:3rem;font-weight:900;background:var(--c)}
-.pick .nm{font-size:2.4rem;font-weight:800;margin:0 0 4px;line-height:1.2}
 .done{position:fixed;inset:0;z-index:30;background:linear-gradient(160deg,#1d2b5c,#3b4fb0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 .done .ck{width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:4rem}
 .done h2{margin:0;font-size:clamp(1.8rem,4vw,2.6rem)}
 .done p{margin:0;color:#dfe5fb;font-size:1.15rem}
+.done .redo{margin-top:4px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#dfe5fb;border-radius:999px;padding:8px 18px;font:inherit;font-weight:700;cursor:pointer}
+.done .redo span{display:inline-block;min-width:1.4em;font-variant-numeric:tabular-nums;opacity:.8}
+.done .redo:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .done .btn{background:#fff;color:#1d2b5c;font-size:1.25rem;padding:13px 34px;margin-top:10px}
 @media (prefers-reduced-motion:no-preference){.done .ck{animation:pop .5s cubic-bezier(.2,.8,.3,1.4)}}
 @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
@@ -242,17 +243,6 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
   </section>
 </main>
 
-<!-- 고른 후보 확인 -->
-<dialog class="ov" id="ovPick" aria-label="투표 확인"><div class="box pick">
-  <div class="no" id="pkNo"></div>
-  <p class="nm" id="pkName"></p>
-  <p id="pkSay"></p>
-  <div class="row">
-    <button type="button" class="btn line" id="pkNo2">다시 고르기</button>
-    <button type="button" class="btn big" id="pkYes">투표하기</button>
-  </div>
-</div></dialog>
-
 <!-- 투표 마치기 확인 -->
 <dialog class="ov" id="ovEnd" aria-label="투표 마치기"><div class="box">
   <h2>투표를 마치고 개표할까요?</h2>
@@ -279,6 +269,7 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
   <h2>투표가 끝났습니다!</h2>
   <p>고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.</p>
   <button type="button" class="btn" id="next">다음 학생 투표하기</button>
+  <button type="button" class="redo" id="redo" hidden>잘못 눌렀어요 (다시 고르기) <span id="redoSec">5</span></button>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
@@ -366,7 +357,7 @@ $('start').addEventListener('click', () => {
 
 // ── ② 투표
 function renderVote() {
-  $('cue').textContent = '뽑고 싶은 후보를 한 명 누르세요. 한 사람이 한 번만 투표합니다.';
+  $('cue').textContent = '뽑고 싶은 후보를 한 명 누르세요. 누르는 즉시 투표되고, 고른 후보는 화면에 나오지 않습니다.';
   $('vTitle').textContent = `${titleText()} · ${SEAT[state.seat]}`;
   $('vCount').textContent = state.ballots.length;
   $('vOf').textContent = state.voters ? ` / ${state.voters}명` : '명';
@@ -380,36 +371,38 @@ function renderVote() {
     b.innerHTML = i < 0 ? `<span class="no">−</span><span class="nm"></span><span class="lb">아무도 고르지 않음</span>` : `<span class="lb">기호</span><span class="no">${i + 1}</span><span class="nm"></span>`;
     b.querySelector('.nm').textContent = nm;
     b.setAttribute('aria-label', i < 0 ? '기권' : `기호 ${i + 1}번 ${nm}`);
-    b.addEventListener('click', () => askPick(i));
+    b.addEventListener('click', () => castVote(i));
     box.append(b);
   });
 }
-let picking = null;
-function askPick(i) {
-  picking = i;
-  $('ovPick').querySelector('.box').style.setProperty('--c', i < 0 ? '#9aa0ad' : COLORS[i % COLORS.length]);
-  $('pkNo').textContent = i < 0 ? '−' : i + 1;
-  $('pkName').textContent = i < 0 ? '기권' : state.cands[i];
-  $('pkSay').textContent = i < 0 ? '아무 후보도 고르지 않고 투표를 마칩니다.' : `기호 ${i + 1}번 후보에게 투표합니다.`;
-  $('ovPick').showModal(); $('pkYes').focus();
-}
-const closePick = () => { $('ovPick').close(); };
-$('pkNo2').addEventListener('click', closePick);
-$('ovPick').addEventListener('click', e => { if (e.target === $('ovPick')) closePick(); });
-$('ovPick').addEventListener('cancel', e => { e.preventDefault(); closePick(); });
-$('pkYes').addEventListener('click', () => {
-  if (picking === null) return;
-  state.ballots.push(picking); picking = null; save();
-  closePick();
+// 후보를 누르면 확인 창 없이 곧바로 가림 화면으로: 고른 후보의 이름·번호·색이 화면에 나오지 않게
+const REDO_SEC = 5;
+let redoT = 0;
+function castVote(i) {
+  if (!$('done').hidden) return;
+  state.ballots.push(i); save();
   $('vCount').textContent = state.ballots.length;
-  beep(660, .08); setTimeout(() => beep(990, .12), 90);
+  beep(660, .08); setTimeout(() => beep(990, .12), 90);   // 어느 후보든 같은 소리
   const d = $('done'); d.hidden = false;
   const nx = $('next'); nx.disabled = true;               // 두 번 눌러 다음 학생 차례를 건너뛰지 않게 잠깐 막음
   const full = state.voters && state.ballots.length >= state.voters;
   d.querySelector('p').textContent = full ? `${state.voters}명이 모두 투표했습니다. 선생님께 알려 주세요.` : '고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.';
   setTimeout(() => { nx.disabled = false; nx.focus(); }, 900);
+  // 잘못 누른 학생만 쓸 수 있게 5초 동안만 '다시 고르기'
+  const rd = $('redo'); let left = REDO_SEC;
+  rd.hidden = false; $('redoSec').textContent = left;
+  clearInterval(redoT);
+  redoT = setInterval(() => { left--; $('redoSec').textContent = left; if (left <= 0) hideRedo(); }, 1000);
+}
+function hideRedo() { clearInterval(redoT); $('redo').hidden = true; }
+$('redo').addEventListener('click', () => {
+  if ($('redo').hidden) return;
+  hideRedo();
+  state.ballots.pop(); save();                            // 방금 넣은 한 표만 취소
+  $('done').hidden = true; renderVote();
+  toast('방금 표를 취소했습니다. 다시 골라 주세요.');
 });
-$('next').addEventListener('click', () => { $('done').hidden = true; renderVote(); });
+$('next').addEventListener('click', () => { hideRedo(); $('done').hidden = true; renderVote(); });
 
 // 투표 마치기: 길게 누르기(학생이 실수로 누르지 않게). 키보드는 Enter/Space로 바로 확인 창
 const hold = $('endHold'); let holdT = 0;
