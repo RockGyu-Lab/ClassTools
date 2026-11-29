@@ -41,7 +41,8 @@ main{max-width:1200px;margin:0 auto;padding:16px 18px 20px}
 .hint{color:var(--muted);font-size:.88rem;margin:6px 0 0}
 .step{display:flex;align-items:center;gap:10px}
 .step button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);font:inherit;font-size:1.3rem;font-weight:700;cursor:pointer}
-.step output{font-size:1.6rem;font-weight:800;min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.step input{width:6em;font:inherit;font-size:1.5rem;font-weight:800;text-align:center;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums}
+.step .unit{font-size:1.1rem;font-weight:700;color:var(--muted)}
 .chk{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 .clist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
@@ -182,11 +183,9 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
         <p class="hint" id="seatHint"></p>
       </div>
       <div class="field">
-        <span class="lab">투표할 학생 수 (정하면 남은 인원을 보여 줌)</span>
+        <label for="voters">투표할 학생 수 (적으면 남은 인원을 보여 줌, 비워 두어도 됨)</label>
         <div class="step">
-          <button type="button" id="vMinus" aria-label="한 명 줄이기">−</button>
-          <output id="voters">0</output><span id="votersUnit">명</span>
-          <button type="button" id="vPlus" aria-label="한 명 늘리기">+</button>
+          <input type="number" id="voters" inputmode="numeric" min="1" max="99" step="1" placeholder="예: 28"><span class="unit">명</span>
         </div>
       </div>
       <label class="chk"><input type="checkbox" id="abstain"> 기권(아무도 고르지 않기)도 받기</label>
@@ -326,9 +325,7 @@ function renderSetup() {
   $('title').value = state.title;
   document.querySelectorAll('[data-seat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.seat === state.seat));
   $('seatHint').textContent = state.seat === 'both' ? '한 번 투표해서 가장 많이 받은 후보가 회장, 두 번째가 부회장이 됩니다.' : `한 번 투표해서 가장 많이 받은 후보가 ${SEAT[state.seat]}이 됩니다.`;
-  $('voters').textContent = state.voters || '정하지 않음';
-  $('votersUnit').hidden = !state.voters;
-  $('vMinus').disabled = !state.voters;
+  if (document.activeElement !== $('voters')) $('voters').value = state.voters || '';
   $('abstain').checked = state.abstain;
   const ol = $('clist'); ol.textContent = '';
   state.cands.forEach((nm, i) => {
@@ -357,8 +354,9 @@ function checkSetup() {
 }
 $('title').addEventListener('input', e => { state.title = e.target.value; save(); });
 document.querySelectorAll('[data-seat]').forEach(b => b.addEventListener('click', () => { state.seat = b.dataset.seat; save(); renderSetup(); }));
-$('vMinus').addEventListener('click', () => { state.voters = Math.max(0, state.voters - 1); save(); renderSetup(); });
-$('vPlus').addEventListener('click', () => { state.voters = state.voters ? state.voters + 1 : 25; save(); renderSetup(); });
+// 투표할 학생 수: 비워 두면 정하지 않음(0)
+$('voters').addEventListener('input', e => { const v = parseInt(e.target.value, 10); state.voters = v > 0 ? Math.min(v, 99) : 0; save(); });
+$('voters').addEventListener('change', e => { e.target.value = state.voters || ''; });
 $('abstain').addEventListener('change', e => { state.abstain = e.target.checked; save(); });
 $('addCand').addEventListener('click', () => { state.cands.push(''); save(); renderSetup(); $('clist').lastElementChild.querySelector('input').focus(); });
 $('start').addEventListener('click', () => {
