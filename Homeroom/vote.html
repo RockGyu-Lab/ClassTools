@@ -61,7 +61,9 @@ main{max-width:1200px;margin:0 auto;padding:16px 18px 20px}
 .votebar .count b{color:var(--acc);font-size:1.6rem;font-variant-numeric:tabular-nums}
 .cands{display:grid;gap:16px;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));height:var(--cand-h,auto)}
 .cand{position:relative;border:0;border-radius:20px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-shadow:0 2px 6px rgba(20,25,45,.08),0 10px 26px rgba(20,25,45,.08);border-top:10px solid var(--c);transition:transform .12s}
-.cand{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}   /* 누른 카드가 티 나지 않게: 눌림 움직임·강조 없음 */
+.cand{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;cursor:none}
+.cands,.done{cursor:none}   /* 마우스 포인터 위치로 고른 후보가 드러나지 않게 감춤 */
+.cand .key{position:absolute;right:12px;bottom:10px;font-size:.8rem;font-weight:800;color:var(--muted);border:1.5px solid var(--line);border-radius:6px;padding:0 7px;background:var(--bg)}   /* 누른 카드가 티 나지 않게: 눌림 움직임·강조 없음 */
 .cand .no{width:calc(var(--s,120px)*.55);height:calc(var(--s,120px)*.55);border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:900;font-size:calc(var(--s,120px)*.3);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
 .cand .lb{font-size:calc(var(--s,120px)*.12);color:var(--muted);font-weight:700}
 .cand .nm{font-size:calc(var(--s,120px)*.3);font-weight:800;line-height:1.15;text-align:center}
@@ -196,7 +198,7 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
       <h2>후보 등록</h2>
       <ol class="clist" id="clist"></ol>
       <button type="button" class="btn line" id="addCand">+ 후보 더하기</button>
-      <p class="hint">기호는 적은 차례대로 1번, 2번 …이 됩니다. 후보 이름은 이 기기에만 저장됩니다.</p>
+      <p class="hint">기호는 적은 차례대로 1번, 2번 …이 되며, 투표할 때 키보드 숫자 키로도 고를 수 있습니다(9명까지). 후보 이름은 이 기기에만 저장됩니다.</p>
     </div>
     <div class="startrow">
       <span class="msg" id="setupMsg"></span>
@@ -270,7 +272,7 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
   <h2>투표가 끝났습니다!</h2>
   <p>고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.</p>
   <p class="auto"><b id="redoSec">5</b>초 뒤 다음 학생 차례로 넘어갑니다.</p>
-  <button type="button" class="redo" id="redo">잘못 눌렀어요 (다시 고르기)</button>
+  <button type="button" class="redo" id="redo">잘못 눌렀어요 (다시 고르기 · ← 지우기 키)</button>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
@@ -332,7 +334,7 @@ function renderSetup() {
     del.addEventListener('click', () => { state.cands.splice(i, 1); save(); renderSetup(); });
     ol.append(li);
   });
-  $('addCand').disabled = state.cands.length >= 10;
+  $('addCand').disabled = state.cands.length >= 9;          // 숫자 키 1~9로 고를 수 있게 9명까지
   checkSetup();
 }
 function checkSetup() {
@@ -360,7 +362,7 @@ $('start').addEventListener('click', () => {
 function renderVote() {
   const full = state.voters && state.ballots.length >= state.voters;
   $('cue').textContent = full ? `${state.voters}명이 모두 투표했습니다. 선생님은 아래 투표 마치기를 길게 눌러 개표하세요.`
-    : '뽑고 싶은 후보를 한 명 누르세요. 누르는 즉시 투표되고, 고른 후보는 화면에 나오지 않습니다.';
+    : `키보드의 숫자 키(1~${state.cands.length}${state.abstain ? ', 기권은 0' : ''})를 누르거나 후보를 누르세요. 누르는 즉시 투표되고, 고른 후보는 화면에 나오지 않습니다.`;
   $('vTitle').textContent = `${titleText()} · ${SEAT[state.seat]}`;
   $('vCount').textContent = state.ballots.length;
   $('vOf').textContent = state.voters ? ` / ${state.voters}명` : '명';
@@ -373,6 +375,7 @@ function renderVote() {
     b.style.setProperty('--c', i < 0 ? '#9aa0ad' : COLORS[i % COLORS.length]);
     b.innerHTML = i < 0 ? `<span class="no">−</span><span class="nm"></span><span class="lb">아무도 고르지 않음</span>` : `<span class="lb">기호</span><span class="no">${i + 1}</span><span class="nm"></span>`;
     b.querySelector('.nm').textContent = nm;
+    b.insertAdjacentHTML('beforeend', `<span class="key" aria-hidden="true">${i < 0 ? 0 : i + 1}</span>`);
     b.setAttribute('aria-label', i < 0 ? '기권' : `기호 ${i + 1}번 ${nm}`);
     b.addEventListener('click', () => castVote(i));
     box.append(b);
@@ -394,6 +397,20 @@ function castVote(i) {
   clearInterval(waitT);
   waitT = setInterval(() => { left--; $('redoSec').textContent = left; if (left <= 0) nextVoter(); }, 1000);
 }
+// 키보드 숫자 키로 투표: 1~9 = 기호, 0 = 기권(받을 때만). 화면에는 아무것도 드러나지 않음
+addEventListener('keydown', e => {
+  if ($('pVote').hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (!$('done').hidden) {
+    if (e.key === 'Backspace') { e.preventDefault(); $('redo').click(); }
+    return;
+  }
+  const m = /^[0-9]$/.test(e.key) ? e.key : (e.code.match(/^(?:Digit|Numpad)([0-9])$/) || [])[1];   // 위쪽 숫자 줄과 오른쪽 숫자 자판 모두
+  if (m === undefined) return;
+  const n = +m;
+  if (n === 0) { if (state.abstain) { e.preventDefault(); castVote(-1); } return; }
+  if (n <= state.cands.length) { e.preventDefault(); castVote(n - 1); }
+});
 function nextVoter() { clearInterval(waitT); $('done').hidden = true; renderVote(); }
 $('redo').addEventListener('click', () => {
   if ($('done').hidden) return;
