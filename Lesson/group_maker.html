@@ -26,7 +26,10 @@ main{max-width:1400px;margin:0 auto;padding:16px 18px 20px}
 .stage{min-height:var(--stage-h,420px);height:var(--stage-h,auto);position:relative}
 .empty{height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:16px;color:var(--muted);padding:24px;font-size:1.1rem}
 .empty .big{font-size:3rem;line-height:1}
-.groups{--f:20px;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:12px;align-content:start}
+.groups{--f:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(18px,4vw,48px);row-gap:12px;align-content:start}
+/* 과학실 자리 배치: 칠판 아래 3열(1·2·3조 / 4·5·6조). 조가 6개보다 적으면 남는 자리는 빈 자리 */
+.board{width:34%;margin:0 auto 12px;background:#14a37f;color:#fff;text-align:center;font-weight:800;font-size:clamp(1rem,1.8vw,1.3rem);padding:6px;border-radius:8px;letter-spacing:.4em;box-shadow:0 2px 6px rgba(20,90,70,.25)}
+.seat-empty{border:2px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:calc(var(--f)*.9);font-weight:700;opacity:.8}
 .grp{--gc:#3b4fb0;background:var(--card);border-radius:14px;border-top:calc(var(--f)*.3) solid var(--gc);box-shadow:0 1px 3px rgba(20,25,45,.08),0 6px 18px rgba(20,25,45,.06);padding:calc(var(--f)*.45) calc(var(--f)*.6) calc(var(--f)*.5);min-width:0}
 .grp h3{margin:0 0 calc(var(--f)*.2);font-size:calc(var(--f)*1.15);color:var(--gc);display:flex;align-items:baseline;gap:.4em;line-height:1.25}
 .grp h3 small{font-size:.6em;color:var(--muted);font-weight:600}
@@ -111,6 +114,7 @@ dialog.ov::backdrop{background:transparent}
         <span class="big" aria-hidden="true">👥</span>
         <span id="emptyText">엑셀에서 학번과 이름 칸을 복사해 명단 넣기에 붙여 넣으면 됩니다.</span>
       </div>
+      <div class="board" id="board" hidden>칠판</div>
       <div class="groups" id="groups" hidden></div>
     </section>
 
@@ -284,7 +288,7 @@ function renderSide() {
 }
 function renderGroups(animate) {
   const has = !!state.groups;
-  $('empty').hidden = has; grid.hidden = !has;
+  $('empty').hidden = has; grid.hidden = !has; $('board').hidden = !has;
   grid.textContent = '';
   if (!has) return;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -309,33 +313,40 @@ function renderGroups(animate) {
     box.append(h, ol);
     grid.append(box);
   });
+  // 실험대는 6개(3열×2줄). 조가 적으면 빈 자리, 6개를 넘으면 한 줄씩 늘림
+  const slots = Math.max(6, Math.ceil(state.groups.length / 3) * 3);
+  for (let k = state.groups.length; k < slots; k++) {
+    const e = document.createElement('div');
+    e.className = 'seat-empty'; e.textContent = '빈 자리';
+    grid.append(e);
+  }
   fit();
 }
 function render() { renderSide(); renderGroups(false); }
 
-// ── 결과를 결과판 한 화면에 꽉 차게: 열 수를 바꿔 보며 글씨가 가장 커지는 배치를 고름 (iPad 가로 기준)
-const GAP = 12;
+// ── 결과를 결과판 한 화면에 꽉 차게: 자리는 3열로 고정하고, 글씨가 가장 커지는 크기를 고름 (iPad 가로 기준)
+const ROW_GAP = 12;
 function fit() {
   const two = document.documentElement.clientWidth > 860;
   const top = stage.getBoundingClientRect().top + scrollY;
   const H = two ? Math.max(300, innerHeight - top - 20) : Math.max(300, innerHeight - 40);   // 좁은 화면(세로)은 결과판이 한 화면 높이에 들어오게
   stage.style.setProperty('--stage-h', two ? H + 'px' : 'auto');
   if (!state.groups || grid.hidden) return;
-  const W = grid.clientWidth, g = state.groups.length;
+  const board = $('board'), bh = board.offsetHeight + parseFloat(getComputedStyle(board).marginBottom);
+  const GH = H - bh;                                       // 칠판 아래 자리 배치에 쓸 높이
+  const W = grid.clientWidth, g = state.groups.length, cg = parseFloat(getComputedStyle(grid).columnGap) || 24;
+  const rows = Math.max(2, Math.ceil(g / 3));
   const maxM = Math.max(...state.groups.map(m => m.length));
   // 한 줄에 들어갈 글자 폭(글씨 크기 1 기준): 학번(0.72배, 숫자 폭 약 .6) + 이름(한글 1) + 조장 꼬리표
   const lineW = Math.max(...state.groups.flat().map(i => { const s = state.roster[i]; return s.id.length * .72 * .58 + (s.name || s.id).length * 1.0 + (s.id ? .45 : 0); })) + (state.leader ? 2.1 : 0) + 1.25;
-  let best = { f: 0, c: 1 };
-  for (let c = 1; c <= g; c++) {
-    const r = Math.ceil(g / c), cw = (W - (c - 1) * GAP) / c, ch = (H - (r - 1) * GAP) / r;
-    const f = Math.min(cw / lineW, ch / (maxM * 1.42 + 1.15 * 1.25 + .2 + .3 + .95 + .2), 40);
-    if (f > best.f + .2) best = { f, c };
-  }
-  grid.style.setProperty('--cols', best.c);
+  // 조가 있는 줄은 높이를 똑같이 나누고, 모두 빈 자리인 줄은 낮게 둠
+  const full = Math.ceil(g / 3), EMPTY_H = 64;
+  grid.style.gridTemplateRows = `repeat(${full},1fr)` + (rows > full ? ` repeat(${rows - full},${EMPTY_H}px)` : '');
+  const cw = (W - 2 * cg) / 3, ch = (GH - (rows - full) * EMPTY_H - (rows - 1) * ROW_GAP) / full;
   // 어림값으로 정한 뒤, 실제로 이름이 잘리거나 결과판을 넘치면 글씨를 한 단계씩 줄임
-  let f = Math.max(12, Math.floor(best.f));
+  let f = Math.max(12, Math.floor(Math.min(cw / lineW, ch / (maxM * 1.42 + 1.15 * 1.25 + 1.85), 40)));
   const lis = grid.querySelectorAll('li');
-  const tooBig = () => grid.scrollHeight > H + 1 || [...lis].some(li => li.scrollWidth > li.clientWidth + 1);
+  const tooBig = () => grid.getBoundingClientRect().height > GH + 1 || [...lis].some(li => li.scrollWidth > li.clientWidth + 1);
   do { grid.style.setProperty('--f', f + 'px'); } while (tooBig() && --f >= 12);
 }
 let fitRaf = 0;
