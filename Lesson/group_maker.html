@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>조 편성하기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f8;--fg:#1b1f2a;--muted:#5a6070;--card:#fff;--line:#e3e6ee;--acc:#3b4fb0;--on-acc:#fff;--acc-bg:#eef0fc;--warn:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#e8eaf2;--muted:#a3a9bb;--card:#1f222c;--line:#2c3247;--acc:#8f9cf0;--on-acc:#10142a;--acc-bg:#1e2340;--warn:#ff8a80}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#e8eaf2;--muted:#a3a9bb;--card:#1f222c;--line:#2c3247;--acc:#8f9cf0;--on-acc:#10142a;--acc-bg:#1e2340;--warn:#ff8a80}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;word-break:keep-all}
+main{max-width:1400px;margin:0 auto;padding:16px 18px 20px}
+.titlebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.titlebar h1{margin:0;font-size:clamp(1.3rem,2.6vw,1.9rem)}
+.back{margin-left:auto;color:var(--acc);text-decoration:none;font-weight:600}
+.back:hover{text-decoration:underline}
+.cue{color:var(--acc);font-weight:700;margin:0 0 12px;font-size:clamp(1rem,1.6vw,1.15rem)}
+.layout{display:grid;grid-template-columns:1fr 260px;gap:18px;align-items:start}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.side{order:-1}}
+
+/* 결과판: 조 카드. 글씨 크기(--f)는 fit()이 결과판 높이에 맞춰 정함 */
+.stage{min-height:var(--stage-h,420px);height:var(--stage-h,auto);position:relative}
+.empty{height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:16px;color:var(--muted);padding:24px;font-size:1.1rem}
+.empty .big{font-size:3rem;line-height:1}
+.groups{--f:20px;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:12px;align-content:start}
+.grp{--gc:#3b4fb0;background:var(--card);border-radius:14px;border-top:calc(var(--f)*.3) solid var(--gc);box-shadow:0 1px 3px rgba(20,25,45,.08),0 6px 18px rgba(20,25,45,.06);padding:calc(var(--f)*.45) calc(var(--f)*.6) calc(var(--f)*.5);min-width:0}
+.grp h3{margin:0 0 calc(var(--f)*.2);font-size:calc(var(--f)*1.15);color:var(--gc);display:flex;align-items:baseline;gap:.4em;line-height:1.25}
+.grp h3 small{font-size:.6em;color:var(--muted);font-weight:600}
+.grp ol{list-style:none;margin:0;padding:0}
+.grp li{display:flex;align-items:baseline;gap:.45em;font-size:var(--f);line-height:1.42;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp .sid{font-size:.72em;color:var(--muted);font-variant-numeric:tabular-nums}
+.grp .nm{font-weight:700}
+.grp .lead{font-size:.62em;font-weight:800;color:#fff;background:var(--gc);border-radius:999px;padding:.05em .55em;align-self:center}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .grp h3{color:var(--fg)}}
+:root[data-theme="dark"] .grp h3{color:var(--fg)}
+@media (prefers-reduced-motion:no-preference){.grp.show{animation:drop .45s cubic-bezier(.2,.8,.3,1.2) both}}
+@keyframes drop{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* 오른쪽 설정판 */
+.side{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(20,25,45,.06),0 6px 20px rgba(20,25,45,.05);display:flex;flex-direction:column;gap:14px}
+.side h2{font-size:.95rem;margin:0 0 6px;color:var(--muted)}
+.count{margin:0 0 8px;font-size:1.05rem}
+.count b{color:var(--acc);font-size:1.5rem;font-variant-numeric:tabular-nums}
+.count .abs{color:var(--warn);font-size:.9rem;font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc);color:var(--on-acc)}
+.btn.line{background:var(--card);color:var(--acc);border:1.5px solid var(--acc)}
+.btn.big{width:100%;font-size:1.25rem;padding:12px 16px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.seg button:focus-visible,.step button:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;background:var(--acc-bg);border-radius:999px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;border-radius:999px;padding:7px 6px;font:inherit;font-weight:700;font-size:.92rem;background:transparent;color:var(--acc);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc)}
+.step{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 4px}
+.step button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);font:inherit;font-size:1.5rem;font-weight:700;line-height:1;cursor:pointer}
+.step button:disabled{opacity:.35;cursor:default}
+.step output{font-size:2.2rem;font-weight:800;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.step .unit{font-size:1rem;font-weight:700;color:var(--muted)}
+.plan{margin:0;text-align:center;color:var(--muted);font-size:.92rem;min-height:1.4em}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin-top:6px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+
+/* 팝업 */
+.ov{position:fixed;inset:0;z-index:20;background:rgba(10,14,25,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.ov:not([open]){display:none}
+dialog.ov{width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;overflow:visible;color:inherit}
+dialog.ov::backdrop{background:transparent}
+.box{background:var(--card);color:var(--fg);border-radius:18px;padding:20px 22px;width:min(640px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.box h2{margin:0 0 8px;font-size:1.25rem}
+.box p{margin:0 0 10px}
+.hint{color:var(--muted);font-size:.9rem}
+.box textarea{width:100%;height:min(34vh,300px);font:inherit;font-size:.95rem;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}
+.read{margin:8px 0 0;font-weight:700}
+.read.bad{color:var(--warn)}
+.preview{margin:6px 0 0;color:var(--muted);font-size:.88rem;max-height:4.6em;overflow:auto}
+.box .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.box .row .left{margin-right:auto}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;max-height:52vh;overflow:auto;padding:2px}
+.chip{border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:6px 8px;font:inherit;font-size:.95rem;text-align:left;cursor:pointer;display:flex;gap:.4em;align-items:baseline;min-width:0}
+.chip .sid{font-size:.75em;color:var(--muted)}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip[aria-pressed="true"]{border-color:var(--warn);color:var(--warn);text-decoration:line-through;opacity:.8}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1b1f2a;color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+
+@media print{
+  body{background:#fff;color:#000}
+  .side,.cue,.back,.toast,.copyright{display:none!important}
+  main{max-width:none!important;padding:0}
+  .layout{display:block}
+  .stage{height:auto!important;min-height:0}
+  .groups{--f:15pt!important;grid-template-columns:repeat(3,1fr)!important}
+  .grp{box-shadow:none;border:1px solid #999;border-top-width:6px;break-inside:avoid;animation:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="titlebar">
+    <h1>조 편성하기</h1>
+    <a class="back" href="./Lesson_index.html">← [수업 도구] 메뉴로 돌아가기</a>
+  </div>
+  <p class="cue" id="cue">먼저 명단 넣기를 눌러 학생 명단을 넣어 주세요.</p>
+
+  <div class="layout">
+    <section class="stage" id="stage" aria-live="polite" aria-label="조 편성 결과">
+      <div class="empty" id="empty">
+        <span class="big" aria-hidden="true">👥</span>
+        <span id="emptyText">엑셀에서 학번과 이름 칸을 복사해 명단 넣기에 붙여 넣으면 됩니다.</span>
+      </div>
+      <div class="groups" id="groups" hidden></div>
+    </section>
+
+    <aside class="side">
+      <div>
+        <h2>명단</h2>
+        <p class="count"><b id="nNow">0</b>명 <span class="abs" id="nAbs"></span></p>
+        <div class="btns">
+          <button type="button" class="btn line" id="btnRoster">명단 넣기</button>
+          <button type="button" class="btn line" id="btnAbsent">결석 빼기</button>
+        </div>
+      </div>
+      <div>
+        <h2>나누는 방법</h2>
+        <div class="seg" role="group" aria-label="나누는 방법">
+          <button type="button" id="modeGroups" aria-pressed="true">조 수로</button>
+          <button type="button" id="modeSize" aria-pressed="false">한 조 인원으로</button>
+        </div>
+        <div class="step">
+          <button type="button" id="minus" aria-label="하나 줄이기">−</button>
+          <output id="num" aria-live="polite">4</output><span class="unit" id="unit">개 조</span>
+          <button type="button" id="plus" aria-label="하나 늘리기">+</button>
+        </div>
+        <p class="plan" id="plan"></p>
+        <label class="chk"><input type="checkbox" id="leader"> 조장도 뽑기</label>
+      </div>
+      <button type="button" class="btn big" id="go">조 편성하기</button>
+      <div class="btns">
+        <button type="button" class="btn line" id="copy">결과 복사</button>
+        <button type="button" class="btn line" id="print">인쇄</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- 명단 넣기 -->
+<dialog class="ov" id="ovRoster" aria-label="학생 명단 넣기"><div class="box">
+  <h2>학생 명단 넣기</h2>
+  <p class="hint">엑셀에서 <b>학번</b>과 <b>이름</b> 칸을 함께 골라 복사(Ctrl+C)한 뒤 아래 칸에 붙여 넣으세요(Ctrl+V). 한 줄에 한 명씩, 이름만 적어도 됩니다. CSV·텍스트 파일로 불러올 수도 있습니다.<br>명단은 <b>지금 쓰는 기기의 브라우저에만</b> 저장되며, 인터넷으로 보내지 않습니다.</p>
+  <textarea id="rsText" spellcheck="false" aria-label="학생 명단, 한 줄에 한 명" placeholder="학번&#9;이름&#10;10101&#9;학생1&#10;10102&#9;학생2"></textarea>
+  <p class="read" id="rsRead"></p>
+  <p class="preview" id="rsPreview"></p>
+  <div class="row">
+    <label class="btn line left" for="rsFile" tabindex="0" id="rsFileLabel">파일 불러오기</label>
+    <input type="file" id="rsFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+    <button type="button" class="btn line" id="rsClear">명단 지우기</button>
+    <button type="button" class="btn line" id="rsNo">취소</button>
+    <button type="button" class="btn" id="rsYes">저장</button>
+  </div>
+</div></dialog>
+
+<!-- 결석 빼기 -->
+<dialog class="ov" id="ovAbsent" aria-label="결석한 학생 빼기"><div class="box">
+  <h2>결석한 학생 빼기</h2>
+  <p class="hint">오늘 없는 학생을 누르면 줄이 그어지고 조 편성에서 빠집니다. 다시 누르면 돌아옵니다.</p>
+  <div class="chips" id="chips"></div>
+  <div class="row">
+    <button type="button" class="btn line left" id="abAll">모두 출석</button>
+    <button type="button" class="btn" id="abOk">완료</button>
+  </div>
+</div></dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const KEY = 'classtools-group-maker-v1';
+const COLORS = ['#3b4fb0', '#d9622b', '#2f8f5b', '#b8326b', '#7a4fc2', '#1f8aa8', '#b8860b', '#c23b3b', '#4a7a2a', '#5a6378', '#a3509a', '#2b6cb0'];
+const $ = id => document.getElementById(id);
+
+// 상태: roster = [{id, name}], absent = 결석 학생 열쇠 목록, groups = [[명단 번호…]], leaders = [명단 번호]
+let state = load();
+function load() {
+  const base = { roster: [], absent: [], mode: 'groups', k: { groups: 4, size: 4 }, leader: false, groups: null, leaders: [] };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.roster)) return { ...base, ...s, k: { ...base.k, ...s.k } };
+  } catch (e) {}
+  return base;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const keyOf = s => `${s.id}|${s.name}`;
+const present = () => { const ab = new Set(state.absent); return state.roster.map((s, i) => i).filter(i => !ab.has(keyOf(state.roster[i]))); };
+
+// ── 명단 읽기: 엑셀에서 복사한 칸(탭), CSV(쉼표), 띄어쓰기 모두 받음. 숫자만 있는 칸 = 학번, 나머지 첫 칸 = 이름
+function parse(text) {
+  const out = [];
+  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const cells = (line.includes('\t') ? line.split('\t') : line.includes(',') ? line.split(',') : line.split(/\s+/))
+      .map(c => c.trim().replace(/^"(.*)"$/, '$1').trim()).filter(Boolean);
+    if (!cells.length) continue;
+    if (cells.some(c => /^(학번|번호|이름|성명)$/.test(c))) continue;          // 머리 줄 건너뛰기
+    const id = cells.find(c => /^\d{1,10}$/.test(c)) || '';
+    const name = cells.find(c => c !== id && !/^\d+$/.test(c)) || '';
+    if (id || name) out.push({ id, name });
+  }
+  return out;
+}
+const label = s => s.id && s.name ? `${s.id} ${s.name}` : (s.name || s.id);
+
+// ── 고르게 섞인 무작위 수와 섞기
+function rand(n) {
+  if (window.crypto?.getRandomValues) {
+    const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+    do crypto.getRandomValues(a); while (a[0] >= lim);
+    return a[0] % n;
+  }
+  return Math.floor(Math.random() * n);
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ── 몇 조로 나눌지: 조 수로 / 한 조 인원으로. 조마다 인원 차이는 1명 이하
+function groupCount(n) {
+  if (!n) return 0;
+  return state.mode === 'groups' ? Math.min(state.k.groups, n) : Math.ceil(n / state.k.size);
+}
+function sizes(n, g) {
+  const base = Math.floor(n / g), extra = n % g;
+  return Array.from({ length: g }, (_, i) => base + (i < extra ? 1 : 0));
+}
+function planText(n) {
+  const g = groupCount(n);
+  if (!g) return '';
+  const sz = sizes(n, g), big = sz[0], small = sz.at(-1);
+  const nb = sz.filter(x => x === big).length, ns = g - nb;
+  return big === small ? `${big}명씩 ${g}개 조` : `${big}명 ${nb}개 조, ${small}명 ${ns}개 조`;
+}
+
+function make() {
+  const idx = shuffle(present());
+  const g = groupCount(idx.length);
+  if (!g) return;
+  const sz = sizes(idx.length, g);
+  const groups = []; let p = 0;
+  for (const s of sz) { groups.push(idx.slice(p, p + s)); p += s; }
+  // 조 안에서는 학번 순으로 보기 좋게
+  const byId = (a, b) => (state.roster[a].id || '').localeCompare(state.roster[b].id || '', 'ko', { numeric: true }) || state.roster[a].name.localeCompare(state.roster[b].name, 'ko');
+  groups.forEach(m => m.sort(byId));
+  state.groups = groups;
+  state.leaders = groups.map(m => m.length ? m[rand(m.length)] : -1);
+  save();
+  renderGroups(true);
+}
+
+// ── 화면 그리기
+const grid = $('groups'), stage = $('stage');
+function renderSide() {
+  const n = present().length, abs = state.roster.length - n;
+  $('nNow').textContent = n;
+  $('nAbs').textContent = abs ? `(결석 ${abs}명 빠짐)` : '';
+  $('btnAbsent').disabled = !state.roster.length;
+  $('modeGroups').setAttribute('aria-pressed', state.mode === 'groups');
+  $('modeSize').setAttribute('aria-pressed', state.mode === 'size');
+  const k = state.k[state.mode], max = Math.max(2, state.mode === 'groups' ? Math.min(20, n || 20) : Math.max(2, n || 20));
+  $('num').textContent = k;
+  $('unit').textContent = state.mode === 'groups' ? '개 조' : '명씩';
+  $('minus').disabled = k <= (state.mode === 'groups' ? 2 : 2);
+  $('plus').disabled = k >= max;
+  $('plan').textContent = n ? planText(n) : '';
+  $('leader').checked = state.leader;
+  $('go').disabled = n < 2;
+  $('go').textContent = state.groups ? '다시 편성하기' : '조 편성하기';
+  $('copy').disabled = $('print').disabled = !state.groups;
+  $('cue').textContent = !state.roster.length ? '먼저 명단 넣기를 눌러 학생 명단을 넣어 주세요.'
+    : !state.groups ? '나누는 방법을 고른 뒤 조 편성하기를 눌러 보세요.'
+    : '조가 편성되었습니다. 다시 편성하기를 누르면 새로 섞습니다.';
+  $('emptyText').textContent = state.roster.length ? `학생 ${n}명이 준비되었습니다. 조 편성하기를 누르세요.`
+    : '엑셀에서 학번과 이름 칸을 복사해 명단 넣기에 붙여 넣으면 됩니다.';
+}
+function renderGroups(animate) {
+  const has = !!state.groups;
+  $('empty').hidden = has; grid.hidden = !has;
+  grid.textContent = '';
+  if (!has) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  state.groups.forEach((m, gi) => {
+    const box = document.createElement('div');
+    box.className = 'grp' + (animate ? ' show' : '');
+    box.style.setProperty('--gc', COLORS[gi % COLORS.length]);
+    if (animate && !reduce) box.style.animationDelay = `${gi * 90}ms`;
+    const h = document.createElement('h3');
+    h.textContent = `${gi + 1}조`;
+    const sm = document.createElement('small'); sm.textContent = `${m.length}명`; h.append(sm);
+    const ol = document.createElement('ol');
+    const order = state.leader ? [...m].sort((a, b) => (b === state.leaders[gi]) - (a === state.leaders[gi])) : m;
+    order.forEach(i => {
+      const s = state.roster[i]; if (!s) return;
+      const li = document.createElement('li');
+      if (s.id) { const a = document.createElement('span'); a.className = 'sid'; a.textContent = s.id; li.append(a); }
+      const b = document.createElement('span'); b.className = 'nm'; b.textContent = s.name || s.id; li.append(b);
+      if (state.leader && i === state.leaders[gi]) { const c = document.createElement('span'); c.className = 'lead'; c.textContent = '조장'; li.append(c); }
+      ol.append(li);
+    });
+    box.append(h, ol);
+    grid.append(box);
+  });
+  fit();
+}
+function render() { renderSide(); renderGroups(false); }
+
+// ── 결과를 결과판 한 화면에 꽉 차게: 열 수를 바꿔 보며 글씨가 가장 커지는 배치를 고름 (iPad 가로 기준)
+const GAP = 12;
+function fit() {
+  const two = document.documentElement.clientWidth > 860;
+  const top = stage.getBoundingClientRect().top + scrollY;
+  const H = two ? Math.max(300, innerHeight - top - 20) : Math.max(300, innerHeight - 40);   // 좁은 화면(세로)은 결과판이 한 화면 높이에 들어오게
+  stage.style.setProperty('--stage-h', two ? H + 'px' : 'auto');
+  if (!state.groups || grid.hidden) return;
+  const W = grid.clientWidth, g = state.groups.length;
+  const maxM = Math.max(...state.groups.map(m => m.length));
+  // 한 줄에 들어갈 글자 폭(글씨 크기 1 기준): 학번(0.72배, 숫자 폭 약 .6) + 이름(한글 1) + 조장 꼬리표
+  const lineW = Math.max(...state.groups.flat().map(i => { const s = state.roster[i]; return s.id.length * .72 * .58 + (s.name || s.id).length * 1.0 + (s.id ? .45 : 0); })) + (state.leader ? 2.1 : 0) + 1.25;
+  let best = { f: 0, c: 1 };
+  for (let c = 1; c <= g; c++) {
+    const r = Math.ceil(g / c), cw = (W - (c - 1) * GAP) / c, ch = (H - (r - 1) * GAP) / r;
+    const f = Math.min(cw / lineW, ch / (maxM * 1.42 + 1.15 * 1.25 + .2 + .3 + .95 + .2), 40);
+    if (f > best.f + .2) best = { f, c };
+  }
+  grid.style.setProperty('--cols', best.c);
+  // 어림값으로 정한 뒤, 실제로 이름이 잘리거나 결과판을 넘치면 글씨를 한 단계씩 줄임
+  let f = Math.max(12, Math.floor(best.f));
+  const lis = grid.querySelectorAll('li');
+  const tooBig = () => grid.scrollHeight > H + 1 || [...lis].some(li => li.scrollWidth > li.clientWidth + 1);
+  do { grid.style.setProperty('--f', f + 'px'); } while (tooBig() && --f >= 12);
+}
+let fitRaf = 0;
+addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); });
+
+// ── 설정판 단추
+function setMode(m) { state.mode = m; save(); renderSide(); }
+$('modeGroups').addEventListener('click', () => setMode('groups'));
+$('modeSize').addEventListener('click', () => setMode('size'));
+function step(d) { state.k[state.mode] = Math.max(2, state.k[state.mode] + d); save(); renderSide(); }
+$('minus').addEventListener('click', () => step(-1));
+$('plus').addEventListener('click', () => step(1));
+$('leader').addEventListener('change', e => { state.leader = e.target.checked; save(); renderGroups(false); });
+$('go').addEventListener('click', () => { make(); renderSide(); });
+
+// ── 팝업 공통
+function wire(ov, close) {
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  ov.addEventListener('cancel', e => { e.preventDefault(); close(); });
+}
+
+// 명단 넣기
+const ovRoster = $('ovRoster'), rsText = $('rsText');
+function showRead() {
+  const list = parse(rsText.value);
+  const ids = list.map(s => s.id).filter(Boolean), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+  $('rsRead').textContent = rsText.value.trim() ? `학생 ${list.length}명을 읽었습니다.` + (dup.length ? ` 같은 학번이 있습니다: ${[...new Set(dup)].join(', ')}` : '') : '';
+  $('rsRead').classList.toggle('bad', dup.length > 0 || (rsText.value.trim() && !list.length));
+  $('rsPreview').textContent = list.slice(0, 40).map(label).join(' · ') + (list.length > 40 ? ' …' : '');
+}
+const closeRoster = () => { ovRoster.close(); $('btnRoster').focus(); };
+$('btnRoster').addEventListener('click', () => {
+  rsText.value = state.roster.map(s => [s.id, s.name].filter(Boolean).join('\t')).join('\n');
+  showRead(); ovRoster.showModal(); rsText.focus();
+});
+rsText.addEventListener('input', showRead);
+$('rsFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let t = await f.text();
+  if (t.includes('�')) {                           // 한글 엑셀 CSV(EUC-KR)일 때 다시 읽기
+    try { t = new TextDecoder('euc-kr').decode(await f.arrayBuffer()); } catch (err) {}
+  }
+  rsText.value = t; showRead(); e.target.value = '';
+});
+$('rsFileLabel').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('rsFile').click(); } });
+$('rsClear').addEventListener('click', () => { rsText.value = ''; showRead(); rsText.focus(); });
+$('rsNo').addEventListener('click', closeRoster);
+$('rsYes').addEventListener('click', () => {
+  const list = parse(rsText.value);
+  const same = JSON.stringify(list) === JSON.stringify(state.roster);
+  if (!same) { state.roster = list; state.absent = []; state.groups = null; state.leaders = []; }
+  save(); render(); closeRoster();
+});
+wire(ovRoster, closeRoster);
+
+// 결석 빼기
+const ovAbsent = $('ovAbsent');
+function drawChips() {
+  const ab = new Set(state.absent), box = $('chips');
+  box.textContent = '';
+  state.roster.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', ab.has(keyOf(s)));
+    if (s.id) { const a = document.createElement('span'); a.className = 'sid'; a.textContent = s.id; b.append(a); }
+    const n = document.createElement('span'); n.textContent = s.name || s.id; b.append(n);
+    b.addEventListener('click', () => {
+      const k = keyOf(s), i = state.absent.indexOf(k);
+      if (i < 0) state.absent.push(k); else state.absent.splice(i, 1);
+      b.setAttribute('aria-pressed', i < 0);
+      save(); renderSide();
+    });
+    box.append(b);
+  });
+}
+const closeAbsent = () => { ovAbsent.close(); $('btnAbsent').focus(); };
+$('btnAbsent').addEventListener('click', () => { drawChips(); ovAbsent.showModal(); $('abOk').focus(); });
+$('abAll').addEventListener('click', () => { state.absent = []; save(); drawChips(); renderSide(); });
+$('abOk').addEventListener('click', closeAbsent);
+wire(ovAbsent, closeAbsent);
+
+// ── 결과 복사(엑셀에 붙여 넣을 수 있게 탭으로 나눔)와 인쇄
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 1800);
+}
+$('copy').addEventListener('click', async () => {
+  if (!state.groups) return;
+  const rows = [['조', '학번', '이름', '역할'].join('\t')];
+  state.groups.forEach((m, gi) => m.forEach(i => {
+    const s = state.roster[i];
+    rows.push([`${gi + 1}조`, s.id, s.name, state.leader && i === state.leaders[gi] ? '조장' : ''].join('\t'));
+  }));
+  const text = rows.join('\n');
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {                                            // 파일로 열었을 때 등 클립보드 API를 못 쓰면
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('결과를 복사했습니다. 엑셀에 붙여 넣을 수 있습니다.');
+});
+$('print').addEventListener('click', () => print());
+
+render();
+fit();
+document.fonts?.ready.then(fit);
+</script>
+<script src="../copyright.js"></script>
+</body>
+</html>
