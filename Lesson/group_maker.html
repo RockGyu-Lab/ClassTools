@@ -52,6 +52,8 @@ main{max-width:1400px;margin:0 auto;padding:16px 18px 20px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btn{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc);color:var(--on-acc)}
 .btn.line{background:var(--card);color:var(--acc);border:1.5px solid var(--acc)}
+.btn.line.warn{color:var(--warn);border-color:var(--warn)}
+.btn.warn:not(.line){background:var(--warn);color:#fff}
 .btn.big{width:100%;font-size:1.25rem;padding:12px 16px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible,.seg button:focus-visible,.step button:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -125,6 +127,7 @@ dialog.ov::backdrop{background:transparent}
         <div class="btns">
           <button type="button" class="btn line" id="btnRoster">명단 넣기</button>
           <button type="button" class="btn line" id="btnAbsent">결석 빼기</button>
+          <button type="button" class="btn line warn" id="btnReset">명단 지우기</button>
         </div>
       </div>
       <div>
@@ -160,7 +163,7 @@ dialog.ov::backdrop{background:transparent}
   <div class="row">
     <label class="btn line left" for="rsFile" tabindex="0" id="rsFileLabel">파일 불러오기</label>
     <input type="file" id="rsFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
-    <button type="button" class="btn line" id="rsClear">명단 지우기</button>
+    <button type="button" class="btn line" id="rsClear">칸 비우기</button>
     <button type="button" class="btn line" id="rsNo">취소</button>
     <button type="button" class="btn" id="rsYes">저장</button>
   </div>
@@ -174,6 +177,16 @@ dialog.ov::backdrop{background:transparent}
   <div class="row">
     <button type="button" class="btn line left" id="abAll">모두 출석</button>
     <button type="button" class="btn" id="abOk">완료</button>
+  </div>
+</div></dialog>
+
+<!-- 명단 지우기(모두 처음으로) -->
+<dialog class="ov" id="ovReset" aria-label="명단 지우기"><div class="box">
+  <h2>명단을 지울까요?</h2>
+  <p>넣어 둔 명단, 결석 표시, 조 편성 결과, 나누는 방법 설정이 <b>모두 지워지고</b> 처음 상태로 돌아갑니다. 되돌릴 수 없습니다.</p>
+  <div class="row">
+    <button type="button" class="btn line" id="rtNo">취소</button>
+    <button type="button" class="btn warn" id="rtYes">모두 지우기</button>
   </div>
 </div></dialog>
 
@@ -267,7 +280,7 @@ function renderSide() {
   const n = present().length, abs = state.roster.length - n;
   $('nNow').textContent = n;
   $('nAbs').textContent = abs ? `(결석 ${abs}명 빠짐)` : '';
-  $('btnAbsent').disabled = !state.roster.length;
+  $('btnAbsent').disabled = $('btnReset').disabled = !state.roster.length;
   $('modeGroups').setAttribute('aria-pressed', state.mode === 'groups');
   $('modeSize').setAttribute('aria-pressed', state.mode === 'size');
   const k = state.k[state.mode], max = Math.max(2, state.mode === 'groups' ? Math.min(20, n || 20) : Math.max(2, n || 20));
@@ -427,6 +440,19 @@ $('btnAbsent').addEventListener('click', () => { drawChips(); ovAbsent.showModal
 $('abAll').addEventListener('click', () => { state.absent = []; save(); drawChips(); renderSide(); });
 $('abOk').addEventListener('click', closeAbsent);
 wire(ovAbsent, closeAbsent);
+
+// 명단 지우기: 명단·결석·결과·설정을 모두 처음 상태로 (이 기기에 저장된 것도 지움)
+const ovReset = $('ovReset');
+const closeReset = () => { ovReset.close(); (state.roster.length ? $('btnReset') : $('btnRoster')).focus(); };
+$('btnReset').addEventListener('click', () => { ovReset.showModal(); $('rtNo').focus(); });
+$('rtNo').addEventListener('click', closeReset);
+$('rtYes').addEventListener('click', () => {
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  state = load();
+  render(); fit(); closeReset();
+  toast('명단을 모두 지웠습니다.');
+});
+wire(ovReset, closeReset);
 
 // ── 결과 복사(엑셀에 붙여 넣을 수 있게 탭으로 나눔)와 인쇄
 function toast(msg) {
