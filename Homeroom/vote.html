@@ -106,7 +106,7 @@ dialog.ov::backdrop{background:transparent}
 .sbtn:hover{background:rgba(255,255,255,.16)}
 .sbtn:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 .bars{display:flex;flex-direction:column;gap:10px;justify-content:center;min-height:0}
-.brow{--c:#5468d4;display:grid;grid-template-columns:auto 7.5em 1fr 3.2em;align-items:center;gap:12px;flex:1;max-height:92px;min-height:40px;transition:opacity .5s,filter .5s}
+.brow{--c:#5468d4;display:grid;grid-template-columns:auto 7.5em 1fr 4.6em;align-items:center;gap:12px;flex:1;max-height:92px;min-height:40px;transition:opacity .5s,filter .5s}
 .brow .no{width:44px;height:44px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-weight:900;font-size:1.3rem;color:#fff}
 .brow .nm{font-size:clamp(1rem,2vw,1.45rem);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brow .track{height:62%;min-height:22px;background:rgba(255,255,255,.07);border-radius:12px;overflow:hidden;position:relative}
@@ -119,6 +119,8 @@ dialog.ov::backdrop{background:transparent}
 .brow.win{filter:drop-shadow(0 0 14px rgba(255,215,106,.7))}
 .brow.win .track{outline:2px solid #ffd76a}
 .brow.dim{opacity:.35}
+.brow.out{opacity:.45}
+.brow.out .v::after{content:" 끝";font-size:.5em;color:#c9d0f5;margin-left:.2em}
 .brow.abst{--c:#7a8094}
 .box2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;text-align:center;min-height:0}
 .box2 .prog{font-size:1rem;color:#c9d0f5;font-weight:700}
@@ -478,7 +480,7 @@ function setBallot(b) {
 }
 function drawBars(order, k) {
   const { t, ab } = tally(order.slice(0, k));
-  const max = Math.max(1, ...t, ab), top = Math.max(...t);
+  const fin = tally(), max = Math.max(1, ...fin.t, fin.ab), top = Math.max(...t);   // 막대 길이는 최종 최다 득표를 기준으로: 1등 막대는 마지막 표에서야 끝까지 참
   document.querySelectorAll('.brow').forEach(r => {
     const i = +r.dataset.i, v = i < 0 ? ab : t[i];
     r.querySelector('.bar').style.width = (v / max * 100) + '%';
@@ -488,39 +490,69 @@ function drawBars(order, k) {
   });
   $('cDone').textContent = k;
 }
-// 개표 빠르기: 처음 몇 표는 천천히, 가운데는 빠르게, 마지막 몇 표는 다시 천천히(긴장감)
-function delayFor(i, n) {
-  if (i < 3) return 900;
-  const tail = Math.min(4, Math.max(1, Math.floor(n / 6)));
-  if (i >= n - tail) return 1500;
-  return Math.max(220, 650 - i * 25);
+// 개표 순서: 모든 후보가 한 표씩 함께 올라가다가(한 바퀴마다 후보 차례는 섞음), 자기 득표수에 이르면 그 후보의 개표가 끝남.
+// 예) 3·4·6표면 → 셋이 함께 3표까지 → 3표 후보 끝(잠시 멈춤) → 둘이 4표까지(긴장: 북소리) → 4표 후보 끝(잠시 멈춤) → 남은 후보 혼자 6표까지
+function plan() {
+  const { t, ab } = tally();
+  const keys = state.cands.map((_, i) => i).filter(i => t[i] > 0);
+  const tot = i => i < 0 ? ab : t[i];
+  if (ab) keys.push(-1);
+  const steps = [], max = Math.max(0, ...keys.map(tot));
+  for (let k = 1; k <= max; k++) {
+    shuffle(keys.filter(i => tot(i) >= k)).forEach(b => steps.push({ b }));
+    const fin = keys.filter(i => tot(i) === k);
+    if (fin.length) steps.push({ fin, v: k });
+  }
+  return steps;
 }
+const PACE = { first: 1300, normal: 1000, duel: 1500, solo: 750, out: 2600, outAbst: 1400 };
 function startCount() {
   ensureAudio();
   renderCount();
-  const order = shuffle([...state.ballots]);
-  run = { order, i: 0, timer: 0, drum: null };
+  const steps = plan();
+  const zero = state.cands.map((_, i) => i).filter(i => !state.ballots.includes(i));
+  let alive = state.cands.length - zero.length;            // 아직 개표가 남은 후보 수(0표 후보는 처음부터 끝)
+  zero.forEach(i => document.querySelector(`.brow[data-i="${i}"]`)?.classList.add('out'));
+  run = { steps, i: 0, shown: [], timer: 0, drum: null, mode: 'normal' };
   $('go').hidden = true; $('replay').hidden = true;
   $('say').textContent = '개표를 시작합니다!';
-  const n = order.length, tail = Math.min(4, Math.max(1, Math.floor(n / 6)));
-  const stepOne = () => {
-    const i = run.i;
-    if (i >= n) { finale(); return; }
-    if (i === n - tail) {                                   // 마지막 몇 표: 어둡게, 북소리
-      $('stage').classList.add('suspense');
-      $('say').textContent = tail > 1 ? `마지막 ${tail}표!` : '마지막 한 표!'; $('say').classList.add('pulse');
-      run.drum = drumroll();
-    }
-    setBallot(order[i]); tick(order[i]);
-    run.i = i + 1; drawBars(order, run.i);
-    if (i >= 3 && i < n - tail) $('say').textContent = leaderSay(order, run.i);
-    run.timer = setTimeout(stepOne, delayFor(i + 1, n));
+  const setMode = m => {
+    run.mode = m;
+    $('stage').classList.toggle('suspense', m === 'duel');
+    $('say').classList.toggle('pulse', m === 'duel');
+    if (m === 'duel' && !run.drum) run.drum = drumroll();
+    if (m !== 'duel' && run.drum) { run.drum.stop(); run.drum = null; }
   };
-  run.timer = setTimeout(stepOne, 900);
-}
-function leaderSay(order, k) {
-  const { t } = tally(order.slice(0, k)), top = Math.max(...t), who = t.map((v, i) => v === top ? i : -1).filter(i => i >= 0);
-  return who.length > 1 ? '접전입니다!' : `기호 ${who[0] + 1}번 ${state.cands[who[0]]} 앞서 갑니다`;
+  if (alive === 2) setMode('duel');
+  const stepOne = () => {
+    if (run.i >= steps.length) { finale(); return; }
+    const st = steps[run.i++];
+    if ('b' in st) {                                        // 한 표 열기
+      setBallot(st.b); tick(st.b);
+      run.shown.push(st.b); drawBars(run.shown, run.shown.length);
+      if (run.mode === 'normal' && run.shown.length > 2) $('say').textContent = '개표 중…';
+      const d = run.shown.length <= 3 ? PACE.first : PACE[run.mode];
+      run.timer = setTimeout(stepOne, d);
+      return;
+    }
+    // 개표가 끝난 후보: 어둡게 하고 잠시 멈춤
+    const cands = st.fin.filter(i => i >= 0);
+    st.fin.forEach(i => document.querySelector(`.brow[data-i="${i}"]`)?.classList.add('out'));
+    alive -= cands.length;
+    if (!cands.length) { $('say').textContent = `기권 ${st.v}표`; run.timer = setTimeout(stepOne, PACE.outAbst); return; }
+    if (alive <= 0) { finale(); return; }                   // 남은 후보가 함께 끝남(동점)이면 바로 발표
+    const who = cands.map(i => `기호 ${i + 1}번 ${state.cands[i]}`).join(', ');
+    setMode('normal');
+    $('say').textContent = `${who} ${st.v}표로 개표 끝!`;
+    thud();
+    run.timer = setTimeout(() => {
+      if (alive === 2) { setMode('duel'); $('say').textContent = '두 후보의 대결!'; }
+      else if (alive === 1) { setMode('solo'); const w = state.cands.findIndex((_, i) => !document.querySelector(`.brow[data-i="${i}"]`)?.classList.contains('out')); $('say').textContent = `기호 ${w + 1}번 ${state.cands[w]} 단독 질주!`; }
+      else $('say').textContent = '개표 중…';
+      run.timer = setTimeout(stepOne, 600);
+    }, PACE.out);
+  };
+  run.timer = setTimeout(stepOne, PACE.first);
 }
 function stopRun() { if (run) { clearTimeout(run.timer); run.drum?.stop(); run = null; } }
 function finale() {
@@ -568,6 +600,7 @@ function reveal() {
     fanfare(false);
     confetti();
   }
+  document.querySelectorAll('.brow').forEach(r => r.classList.remove('out'));
   document.querySelectorAll('.brow').forEach(r => { const i = +r.dataset.i; r.classList.toggle('win', winners.includes(i) || (firstTie.length > 1 && firstTie.some(x => x.i === i))); r.classList.toggle('dim', !(winners.includes(i) || (firstTie.length > 1 && firstTie.some(x => x.i === i)))); });
   const row = document.createElement('div'); row.className = 'row';
   const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'sbtn'; b1.textContent = '득표 결과 보기';
@@ -612,6 +645,7 @@ function tone(f, t0, dur, type = 'sine', vol = .15) {
 }
 function beep(f, dur) { ensureAudio(); if (ac) tone(f, ac.currentTime, dur, 'sine', .12); }
 function tick(b) { if (ac) tone(b < 0 ? 330 : 520 + (b % 5) * 60, ac.currentTime, .09, 'triangle', .14); }
+function thud() { if (!ac) return; const t = ac.currentTime; tone(196, t, .35, 'triangle', .2); tone(147, t + .18, .5, 'triangle', .18); }
 let noiseBuf = null;
 function drumroll() {
   if (!ac || !state.sound) return { stop() {} };
