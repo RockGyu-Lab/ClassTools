@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>회장·부회장 투표</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f8;--fg:#1b1f2a;--muted:#5a6070;--card:#fff;--line:#e3e6ee;--acc:#3b4fb0;--on-acc:#fff;--acc-bg:#eef0fc;--warn:#b3261e;--ok:#1f8a5b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--fg:#e8eaf2;--muted:#a3a9bb;--card:#1f222c;--line:#2c3247;--acc:#8f9cf0;--on-acc:#10142a;--acc-bg:#1e2340;--warn:#ff8a80;--ok:#5fd39a}}
+:root[data-theme="dark"]{--bg:#14161d;--fg:#e8eaf2;--muted:#a3a9bb;--card:#1f222c;--line:#2c3247;--acc:#8f9cf0;--on-acc:#10142a;--acc-bg:#1e2340;--warn:#ff8a80;--ok:#5fd39a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;word-break:keep-all}
+main{max-width:1200px;margin:0 auto;padding:16px 18px 20px}
+.titlebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.titlebar h1{margin:0;font-size:clamp(1.3rem,2.6vw,1.9rem)}
+.back{margin-left:auto;color:var(--acc);text-decoration:none;font-weight:600}
+.back:hover{text-decoration:underline}
+.cue{color:var(--acc);font-weight:700;margin:0 0 12px;font-size:clamp(1rem,1.6vw,1.15rem)}
+.btn{border:0;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc);color:var(--on-acc)}
+.btn.line{background:var(--card);color:var(--acc);border:1.5px solid var(--acc)}
+.btn.warn{background:var(--warn);color:#fff}
+.btn.line.warn{background:var(--card);color:var(--warn);border-color:var(--warn)}
+.btn.big{font-size:1.25rem;padding:13px 30px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.seg button:focus-visible,.cand:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.panel{background:var(--card);border-radius:16px;padding:18px 20px;box-shadow:0 1px 3px rgba(20,25,45,.06),0 6px 20px rgba(20,25,45,.05)}
+
+/* ① 준비 */
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:860px){.setup{grid-template-columns:1fr}}
+.setup h2{font-size:1.05rem;margin:0 0 10px}
+.field{margin:0 0 16px}
+.field>label,.field>.lab{display:block;font-weight:700;color:var(--muted);font-size:.92rem;margin-bottom:6px}
+.field input[type=text]{width:100%;font:inherit;font-size:1.05rem;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.seg{display:flex;background:var(--acc-bg);border-radius:999px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;border-radius:999px;padding:8px 6px;font:inherit;font-weight:700;font-size:.95rem;background:transparent;color:var(--acc);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc)}
+.hint{color:var(--muted);font-size:.88rem;margin:6px 0 0}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);font:inherit;font-size:1.3rem;font-weight:700;cursor:pointer}
+.step output{font-size:1.6rem;font-weight:800;min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.clist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.clist li{display:flex;align-items:center;gap:10px}
+.clist .no{flex:0 0 auto;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;background:var(--c)}
+.clist input{flex:1;min-width:0;font:inherit;font-size:1.1rem;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.clist .del{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:1.3rem;cursor:pointer;width:36px;height:36px;border-radius:50%}
+.clist .del:hover{background:var(--acc-bg)}
+.startrow{grid-column:1/-1;display:flex;align-items:center;gap:14px;justify-content:flex-end;flex-wrap:wrap}
+.startrow .msg{color:var(--warn);font-weight:700;margin-right:auto}
+
+/* ② 투표 */
+.votebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.votebar .ttl{font-size:1.15rem;font-weight:800}
+.votebar .count{margin-left:auto;font-size:1.05rem;font-weight:700;color:var(--muted)}
+.votebar .count b{color:var(--acc);font-size:1.6rem;font-variant-numeric:tabular-nums}
+.cands{display:grid;gap:16px;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));height:var(--cand-h,auto)}
+.cand{position:relative;border:0;border-radius:20px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-shadow:0 2px 6px rgba(20,25,45,.08),0 10px 26px rgba(20,25,45,.08);border-top:10px solid var(--c);transition:transform .12s}
+.cand:active{transform:scale(.97)}
+.cand .no{width:calc(var(--s,120px)*.55);height:calc(var(--s,120px)*.55);border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:900;font-size:calc(var(--s,120px)*.3);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
+.cand .lb{font-size:calc(var(--s,120px)*.12);color:var(--muted);font-weight:700}
+.cand .nm{font-size:calc(var(--s,120px)*.3);font-weight:800;line-height:1.15;text-align:center}
+.cand.abst{border-top-color:#9aa0ad;background:var(--bg);box-shadow:none;border:2px dashed var(--line);border-top:10px solid #9aa0ad}
+.endrow{display:flex;justify-content:flex-end;margin-top:12px;gap:10px;align-items:center}
+.endrow .hint{margin:0 auto 0 0}
+.hold{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.hold .fill{position:absolute;inset:0;width:0;background:rgba(179,38,30,.22);pointer-events:none}
+.hold.on .fill{width:100%;transition:width 1.5s linear}
+
+/* 팝업 */
+.ov{position:fixed;inset:0;z-index:20;background:rgba(10,14,25,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.ov:not([open]){display:none}
+dialog.ov{width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;overflow:visible;color:inherit}
+dialog.ov::backdrop{background:transparent}
+.box{background:var(--card);color:var(--fg);border-radius:20px;padding:26px 28px;width:min(560px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center}
+.box h2{margin:0 0 10px;font-size:1.35rem}
+.box p{margin:0 0 14px}
+.box .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.pick .no{width:96px;height:96px;margin:4px auto 10px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:3rem;font-weight:900;background:var(--c)}
+.pick .nm{font-size:2.4rem;font-weight:800;margin:0 0 4px;line-height:1.2}
+.done{position:fixed;inset:0;z-index:30;background:linear-gradient(160deg,#1d2b5c,#3b4fb0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+.done .ck{width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:4rem}
+.done h2{margin:0;font-size:clamp(1.8rem,4vw,2.6rem)}
+.done p{margin:0;color:#dfe5fb;font-size:1.15rem}
+.done .btn{background:#fff;color:#1d2b5c;font-size:1.25rem;padding:13px 34px;margin-top:10px}
+@media (prefers-reduced-motion:no-preference){.done .ck{animation:pop .5s cubic-bezier(.2,.8,.3,1.4)}}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+
+/* ③ 개표 무대 (화면 모드와 상관없이 어두운 무대) */
+.stage{position:relative;border-radius:20px;overflow:hidden;color:#f2f4ff;height:var(--stage-h,600px);display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:18px 20px;
+  background:radial-gradient(40% 60% at 20% 0%,rgba(120,140,255,.22),transparent 70%),radial-gradient(40% 60% at 80% 0%,rgba(255,200,120,.16),transparent 70%),linear-gradient(180deg,#0d1124,#151a38)}
+@media (max-width:860px){.stage{grid-template-columns:1fr;height:auto}}
+.stage .head{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stage .head h2{margin:0;font-size:clamp(1.2rem,2.4vw,1.6rem);letter-spacing:.02em}
+.stage .head .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.sbtn{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.sbtn:hover{background:rgba(255,255,255,.16)}
+.sbtn:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
+.bars{display:flex;flex-direction:column;gap:10px;justify-content:center;min-height:0}
+.brow{--c:#5468d4;display:grid;grid-template-columns:auto 7.5em 1fr 3.2em;align-items:center;gap:12px;flex:1;max-height:92px;min-height:40px;transition:opacity .5s,filter .5s}
+.brow .no{width:44px;height:44px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-weight:900;font-size:1.3rem;color:#fff}
+.brow .nm{font-size:clamp(1rem,2vw,1.45rem);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .track{height:62%;min-height:22px;background:rgba(255,255,255,.07);border-radius:12px;overflow:hidden;position:relative}
+.brow .bar{position:absolute;inset:0 auto 0 0;width:0;background:var(--c);border-radius:12px;transition:width .35s cubic-bezier(.3,.8,.3,1)}
+.brow .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 60%)}
+.brow .v{font-size:clamp(1.3rem,2.6vw,2rem);font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+.brow.lead .nm::after{content:" ▲";color:#ffd76a;font-size:.7em}
+.brow.bump .v{animation:bump .3s}
+@keyframes bump{50%{transform:scale(1.35);color:#ffd76a}}
+.brow.win{filter:drop-shadow(0 0 14px rgba(255,215,106,.7))}
+.brow.win .track{outline:2px solid #ffd76a}
+.brow.dim{opacity:.35}
+.brow.abst{--c:#7a8094}
+.box2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;text-align:center;min-height:0}
+.box2 .prog{font-size:1rem;color:#c9d0f5;font-weight:700}
+.box2 .prog b{font-size:1.6rem;color:#fff;font-variant-numeric:tabular-nums}
+.ballot{width:min(220px,90%);aspect-ratio:4/3;border-radius:14px;background:#fffdf5;color:#1b1f2a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 10px 30px rgba(0,0,0,.4);border-top:8px solid var(--c,#9aa0ad)}
+.ballot .k{font-size:.85rem;color:#6a6f7d;font-weight:700}
+.ballot .n{font-size:1.9rem;font-weight:900;line-height:1.15;padding:0 8px}
+.ballot.flip{animation:flip .32s ease-out}
+@keyframes flip{from{transform:rotateX(80deg) translateY(-20px);opacity:.2}to{transform:none;opacity:1}}
+.box2 .say{font-size:1.15rem;font-weight:800;color:#ffd76a;min-height:1.6em}
+.box2 .say.pulse{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.startbig{background:linear-gradient(180deg,#ffd76a,#f0a83a);color:#3a2400;border:0;border-radius:999px;font:inherit;font-weight:900;font-size:1.35rem;padding:14px 32px;cursor:pointer;box-shadow:0 8px 24px rgba(240,168,58,.4)}
+.startbig:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:no-preference){.startbig{animation:glow 1.6s ease-in-out infinite}}
+@keyframes glow{50%{box-shadow:0 8px 34px rgba(255,215,106,.85)}}
+.spot{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(30% 50% at var(--sx,50%) 50%,transparent 0,rgba(0,0,0,.55) 100%)}
+.stage.suspense .spot{opacity:1}
+canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+/* 당선 발표 */
+.winner{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:radial-gradient(45% 55% at 50% 45%,rgba(120,90,20,.55),rgba(8,10,24,.97) 80%),#080a18;padding:20px}
+.winner .crown{font-size:3.4rem;line-height:1}
+.winner .seat{font-size:clamp(1.2rem,2.6vw,1.7rem);font-weight:800;color:#ffd76a;letter-spacing:.2em}
+.winner .wn{font-size:clamp(2.8rem,8vw,5.5rem);font-weight:900;line-height:1.1;text-shadow:0 0 30px rgba(255,215,106,.6)}
+.winner .wv{font-size:1.2rem;color:#dfe5fb;font-weight:700}
+.winner .sub{margin-top:6px;font-size:clamp(1.1rem,2.4vw,1.5rem);font-weight:800;color:#c9d6ff}
+.winner .sub b{color:#fff}
+.winner .stamp{position:absolute;right:12%;top:18%;border:5px solid #ff5a5a;color:#ff5a5a;font-weight:900;font-size:clamp(1.6rem,4vw,2.6rem);padding:4px 16px;border-radius:12px;transform:rotate(-14deg);background:rgba(255,255,255,.04)}
+@media (prefers-reduced-motion:no-preference){
+  .winner{animation:fadein .6s ease-out}
+  .winner .wn{animation:zoom .9s cubic-bezier(.2,.8,.3,1.3)}
+  .winner .stamp{animation:stamp .5s .9s cubic-bezier(.3,1.6,.5,1) both}
+}
+@keyframes fadein{from{opacity:0}}
+@keyframes zoom{from{transform:scale(.2);opacity:0}}
+@keyframes stamp{from{transform:rotate(-14deg) scale(3);opacity:0}}
+.winner .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1b1f2a;color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<main>
+  <div class="titlebar">
+    <h1>회장·부회장 투표</h1>
+    <a class="back" href="./Homeroom_index.html">← [담임 업무] 메뉴로 돌아가기</a>
+  </div>
+  <p class="cue" id="cue"></p>
+
+  <!-- ① 준비: 선거 이름, 뽑는 자리, 후보 -->
+  <section id="pSetup" class="setup">
+    <div class="panel">
+      <h2>선거 정하기</h2>
+      <div class="field">
+        <label for="title">선거 이름</label>
+        <input type="text" id="title" maxlength="30" placeholder="예: 2학기 학급 임원 선거">
+      </div>
+      <div class="field">
+        <span class="lab">뽑는 자리</span>
+        <div class="seg" role="group" aria-label="뽑는 자리">
+          <button type="button" data-seat="pres">회장</button>
+          <button type="button" data-seat="vice">부회장</button>
+          <button type="button" data-seat="both">회장·부회장 함께</button>
+        </div>
+        <p class="hint" id="seatHint"></p>
+      </div>
+      <div class="field">
+        <span class="lab">투표할 학생 수 (정하면 남은 인원을 보여 줌)</span>
+        <div class="step">
+          <button type="button" id="vMinus" aria-label="한 명 줄이기">−</button>
+          <output id="voters">0</output><span id="votersUnit">명</span>
+          <button type="button" id="vPlus" aria-label="한 명 늘리기">+</button>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="abstain"> 기권(아무도 고르지 않기)도 받기</label>
+    </div>
+    <div class="panel">
+      <h2>후보 등록</h2>
+      <ol class="clist" id="clist"></ol>
+      <button type="button" class="btn line" id="addCand">+ 후보 더하기</button>
+      <p class="hint">기호는 적은 차례대로 1번, 2번 …이 됩니다. 후보 이름은 이 기기에만 저장됩니다.</p>
+    </div>
+    <div class="startrow">
+      <span class="msg" id="setupMsg"></span>
+      <button type="button" class="btn big" id="start">투표 시작</button>
+    </div>
+  </section>
+
+  <!-- ② 투표: 학생이 차례로 한 명씩 -->
+  <section id="pVote" hidden>
+    <div class="votebar">
+      <span class="ttl" id="vTitle"></span>
+      <span class="count">투표한 학생 <b id="vCount">0</b><span id="vOf"></span></span>
+    </div>
+    <div class="cands" id="cands"></div>
+    <div class="endrow">
+      <p class="hint">투표가 끝나면 선생님이 <b>투표 마치기</b>를 길게(1.5초) 누르세요.</p>
+      <button type="button" class="btn line warn hold" id="endHold"><span class="fill"></span>투표 마치기</button>
+    </div>
+  </section>
+
+  <!-- ③ 개표와 발표 -->
+  <section id="pCount" hidden>
+    <div class="stage" id="stage">
+      <div class="head">
+        <h2 id="cTitle"></h2>
+        <div class="tools">
+          <button type="button" class="sbtn" id="sound" aria-pressed="true">🔊 소리 켜짐</button>
+          <button type="button" class="sbtn" id="skip">결과 바로 보기</button>
+          <button type="button" class="sbtn" id="replay" hidden>다시 개표하기</button>
+          <button type="button" class="sbtn" id="toVote">투표로 돌아가기</button>
+          <button type="button" class="sbtn" id="newElec">새 선거</button>
+        </div>
+      </div>
+      <div class="bars" id="bars"></div>
+      <div class="box2">
+        <p class="prog">개표 <b id="cDone">0</b> / <span id="cAll">0</span>표</p>
+        <div class="ballot" id="ballot"><span class="k" id="bK">투표함</span><span class="n" id="bN">🗳️</span></div>
+        <p class="say" id="say"></p>
+        <button type="button" class="startbig" id="go">개표 시작</button>
+      </div>
+      <div class="spot"></div>
+      <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+      <div class="winner" id="winner" role="alert" hidden></div>
+    </div>
+  </section>
+</main>
+
+<!-- 고른 후보 확인 -->
+<dialog class="ov" id="ovPick" aria-label="투표 확인"><div class="box pick">
+  <div class="no" id="pkNo"></div>
+  <p class="nm" id="pkName"></p>
+  <p id="pkSay"></p>
+  <div class="row">
+    <button type="button" class="btn line" id="pkNo2">다시 고르기</button>
+    <button type="button" class="btn big" id="pkYes">투표하기</button>
+  </div>
+</div></dialog>
+
+<!-- 투표 마치기 확인 -->
+<dialog class="ov" id="ovEnd" aria-label="투표 마치기"><div class="box">
+  <h2>투표를 마치고 개표할까요?</h2>
+  <p id="endSay"></p>
+  <div class="row">
+    <button type="button" class="btn line" id="endNo">계속 투표하기</button>
+    <button type="button" class="btn" id="endYes">개표하러 가기</button>
+  </div>
+</div></dialog>
+
+<!-- 새 선거 확인 -->
+<dialog class="ov" id="ovNew" aria-label="새 선거"><div class="box">
+  <h2>새 선거를 시작할까요?</h2>
+  <p>지금 선거의 표가 <b>모두 지워집니다</b>. 후보 이름은 남겨 두니 고쳐서 다시 쓸 수 있습니다.</p>
+  <div class="row">
+    <button type="button" class="btn line" id="newNo">취소</button>
+    <button type="button" class="btn warn" id="newYes">표 지우고 새로 시작</button>
+  </div>
+</div></dialog>
+
+<!-- 투표 완료: 고른 후보를 가려 다음 학생이 보지 못하게 -->
+<div class="done" id="done" hidden>
+  <div class="ck" aria-hidden="true">✔</div>
+  <h2>투표가 끝났습니다!</h2>
+  <p>고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.</p>
+  <button type="button" class="btn" id="next">다음 학생 투표하기</button>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const KEY = 'classtools-vote-v1';
+const COLORS = ['#3b4fb0', '#d9622b', '#2f8f5b', '#b8326b', '#7a4fc2', '#1f8aa8', '#b8860b', '#c23b3b', '#4a7a2a', '#5a6378'];
+const SEAT = { pres: '회장', vice: '부회장', both: '회장·부회장' };
+const $ = id => document.getElementById(id);
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 상태: ballots = 투표한 차례대로 후보 번호(기권은 -1). 개표 때 섞어서 보여 줌
+let state = load();
+function load() {
+  const base = { title: '', seat: 'pres', voters: 0, abstain: false, cands: ['', ''], ballots: [], phase: 'setup', sound: true };
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.cands)) return { ...base, ...s }; } catch (e) {}
+  return base;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+const names = () => state.cands.map(s => s.trim()).filter(Boolean);
+const titleText = () => state.title.trim() || `학급 ${SEAT[state.seat]} 선거`;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2000); }
+function rand(n) {
+  if (window.crypto?.getRandomValues) { const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
+  return Math.floor(Math.random() * n);
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function show(phase) {
+  state.phase = phase; save();
+  $('pSetup').hidden = phase !== 'setup';
+  $('pVote').hidden = phase !== 'vote';
+  $('pCount').hidden = phase !== 'count';
+  $('cue').hidden = phase === 'count';
+  if (phase === 'setup') renderSetup();
+  if (phase === 'vote') renderVote();
+  if (phase === 'count') renderCount();
+  fit();
+}
+
+// ── ① 준비
+function renderSetup() {
+  $('cue').textContent = '선거 이름과 뽑는 자리를 정하고, 후보 이름을 적은 뒤 투표 시작을 누르세요.';
+  $('title').value = state.title;
+  document.querySelectorAll('[data-seat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.seat === state.seat));
+  $('seatHint').textContent = state.seat === 'both' ? '한 번 투표해서 가장 많이 받은 후보가 회장, 두 번째가 부회장이 됩니다.' : `한 번 투표해서 가장 많이 받은 후보가 ${SEAT[state.seat]}이 됩니다.`;
+  $('voters').textContent = state.voters || '정하지 않음';
+  $('votersUnit').hidden = !state.voters;
+  $('vMinus').disabled = !state.voters;
+  $('abstain').checked = state.abstain;
+  const ol = $('clist'); ol.textContent = '';
+  state.cands.forEach((nm, i) => {
+    const li = document.createElement('li');
+    li.style.setProperty('--c', COLORS[i % COLORS.length]);
+    li.innerHTML = `<span class="no" aria-hidden="true">${i + 1}</span><input type="text" maxlength="12" aria-label="기호 ${i + 1}번 후보 이름" placeholder="기호 ${i + 1}번 후보 이름"><button type="button" class="del" aria-label="기호 ${i + 1}번 후보 빼기">✕</button>`;
+    const inp = li.querySelector('input'); inp.value = nm;
+    inp.addEventListener('input', () => { state.cands[i] = inp.value; save(); checkSetup(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (ol.children[i + 1]?.querySelector('input') || $('addCand')).focus(); } });
+    const del = li.querySelector('.del');
+    del.disabled = state.cands.length <= 2;
+    del.addEventListener('click', () => { state.cands.splice(i, 1); save(); renderSetup(); });
+    ol.append(li);
+  });
+  $('addCand').disabled = state.cands.length >= 10;
+  checkSetup();
+}
+function checkSetup() {
+  const n = names().length, dup = names().filter((x, i, a) => a.indexOf(x) !== i);
+  const need = state.seat === 'both' ? 2 : 2;
+  let msg = '';
+  if (n < need) msg = `후보를 ${need}명 이상 적어 주세요.`;
+  else if (dup.length) msg = `같은 이름이 있습니다: ${dup[0]}`;
+  $('setupMsg').textContent = msg;
+  $('start').disabled = !!msg;
+}
+$('title').addEventListener('input', e => { state.title = e.target.value; save(); });
+document.querySelectorAll('[data-seat]').forEach(b => b.addEventListener('click', () => { state.seat = b.dataset.seat; save(); renderSetup(); }));
+$('vMinus').addEventListener('click', () => { state.voters = Math.max(0, state.voters - 1); save(); renderSetup(); });
+$('vPlus').addEventListener('click', () => { state.voters = state.voters ? state.voters + 1 : 25; save(); renderSetup(); });
+$('abstain').addEventListener('change', e => { state.abstain = e.target.checked; save(); });
+$('addCand').addEventListener('click', () => { state.cands.push(''); save(); renderSetup(); $('clist').lastElementChild.querySelector('input').focus(); });
+$('start').addEventListener('click', () => {
+  state.cands = names(); state.ballots = []; save();
+  show('vote');
+});
+
+// ── ② 투표
+function renderVote() {
+  $('cue').textContent = '뽑고 싶은 후보를 한 명 누르세요. 한 사람이 한 번만 투표합니다.';
+  $('vTitle').textContent = `${titleText()} · ${SEAT[state.seat]}`;
+  $('vCount').textContent = state.ballots.length;
+  $('vOf').textContent = state.voters ? ` / ${state.voters}명` : '명';
+  const box = $('cands'); box.textContent = '';
+  const list = state.cands.map((nm, i) => ({ nm, i }));
+  if (state.abstain) list.push({ nm: '기권', i: -1 });
+  list.forEach(({ nm, i }) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cand' + (i < 0 ? ' abst' : '');
+    b.style.setProperty('--c', i < 0 ? '#9aa0ad' : COLORS[i % COLORS.length]);
+    b.innerHTML = i < 0 ? `<span class="no">−</span><span class="nm"></span><span class="lb">아무도 고르지 않음</span>` : `<span class="lb">기호</span><span class="no">${i + 1}</span><span class="nm"></span>`;
+    b.querySelector('.nm').textContent = nm;
+    b.setAttribute('aria-label', i < 0 ? '기권' : `기호 ${i + 1}번 ${nm}`);
+    b.addEventListener('click', () => askPick(i));
+    box.append(b);
+  });
+}
+let picking = null;
+function askPick(i) {
+  picking = i;
+  $('ovPick').querySelector('.box').style.setProperty('--c', i < 0 ? '#9aa0ad' : COLORS[i % COLORS.length]);
+  $('pkNo').textContent = i < 0 ? '−' : i + 1;
+  $('pkName').textContent = i < 0 ? '기권' : state.cands[i];
+  $('pkSay').textContent = i < 0 ? '아무 후보도 고르지 않고 투표를 마칩니다.' : `기호 ${i + 1}번 후보에게 투표합니다.`;
+  $('ovPick').showModal(); $('pkYes').focus();
+}
+const closePick = () => { $('ovPick').close(); };
+$('pkNo2').addEventListener('click', closePick);
+$('ovPick').addEventListener('click', e => { if (e.target === $('ovPick')) closePick(); });
+$('ovPick').addEventListener('cancel', e => { e.preventDefault(); closePick(); });
+$('pkYes').addEventListener('click', () => {
+  if (picking === null) return;
+  state.ballots.push(picking); picking = null; save();
+  closePick();
+  $('vCount').textContent = state.ballots.length;
+  beep(660, .08); setTimeout(() => beep(990, .12), 90);
+  const d = $('done'); d.hidden = false;
+  const nx = $('next'); nx.disabled = true;               // 두 번 눌러 다음 학생 차례를 건너뛰지 않게 잠깐 막음
+  const full = state.voters && state.ballots.length >= state.voters;
+  d.querySelector('p').textContent = full ? `${state.voters}명이 모두 투표했습니다. 선생님께 알려 주세요.` : '고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.';
+  setTimeout(() => { nx.disabled = false; nx.focus(); }, 900);
+});
+$('next').addEventListener('click', () => { $('done').hidden = true; renderVote(); });
+
+// 투표 마치기: 길게 누르기(학생이 실수로 누르지 않게). 키보드는 Enter/Space로 바로 확인 창
+const hold = $('endHold'); let holdT = 0;
+function holdStart(e) { if (e.button > 0) return; hold.classList.add('on'); holdT = setTimeout(() => { hold.classList.remove('on'); openEnd(); }, 1500); }
+function holdStop() { clearTimeout(holdT); hold.classList.remove('on'); }
+hold.addEventListener('pointerdown', holdStart);
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, holdStop));
+hold.addEventListener('click', e => { if (e.detail === 0) openEnd(); else if (!$('ovEnd').open) toast('투표 마치기는 길게 눌러 주세요.'); });
+hold.addEventListener('contextmenu', e => e.preventDefault());
+function openEnd() {
+  const n = state.ballots.length;
+  $('endSay').textContent = state.voters ? `${state.voters}명 가운데 ${n}명이 투표했습니다.` + (n < state.voters ? ` 아직 ${state.voters - n}명이 남았습니다.` : '') : `지금까지 ${n}명이 투표했습니다.`;
+  $('endYes').disabled = !n;
+  $('ovEnd').showModal(); $('endNo').focus();
+}
+const closeEnd = () => { $('ovEnd').close(); };
+$('endNo').addEventListener('click', closeEnd);
+$('ovEnd').addEventListener('cancel', e => { e.preventDefault(); closeEnd(); });
+$('ovEnd').addEventListener('click', e => { if (e.target === $('ovEnd')) closeEnd(); });
+$('endYes').addEventListener('click', () => { closeEnd(); show('count'); });
+
+// ── ③ 개표와 발표
+let run = null;                 // 진행 중인 개표 { order, i, timer }
+function tally(upto) {
+  const t = state.cands.map(() => 0); let ab = 0;
+  (upto ?? state.ballots).forEach(b => { if (b < 0) ab++; else t[b]++; });
+  return { t, ab };
+}
+function renderCount() {
+  stopRun();
+  $('cTitle').textContent = `${titleText()} · ${SEAT[state.seat]} 개표`;
+  const bars = $('bars'); bars.textContent = '';
+  const rows = state.cands.map((nm, i) => ({ nm, i }));
+  if (state.ballots.includes(-1)) rows.push({ nm: '기권', i: -1 });
+  rows.forEach(({ nm, i }) => {
+    const r = document.createElement('div');
+    r.className = 'brow' + (i < 0 ? ' abst' : ''); r.dataset.i = i;
+    if (i >= 0) r.style.setProperty('--c', COLORS[i % COLORS.length]);
+    r.innerHTML = `<span class="no">${i < 0 ? '−' : i + 1}</span><span class="nm"></span><span class="track"><span class="bar"></span></span><span class="v">0</span>`;
+    r.querySelector('.nm').textContent = nm;
+    bars.append(r);
+  });
+  $('cDone').textContent = 0; $('cAll').textContent = state.ballots.length;
+  setBallot(null);
+  $('say').textContent = '투표함을 열 준비가 되었습니다.'; $('say').classList.remove('pulse');
+  $('go').hidden = false; $('skip').hidden = false; $('replay').hidden = true;
+  $('winner').hidden = true; $('stage').classList.remove('suspense');
+  stopConfetti();
+}
+function setBallot(b) {
+  const el = $('ballot');
+  if (b === null) { el.style.setProperty('--c', '#9aa0ad'); $('bK').textContent = '투표함'; $('bN').textContent = '🗳️'; return; }
+  el.style.setProperty('--c', b < 0 ? '#9aa0ad' : COLORS[b % COLORS.length]);
+  $('bK').textContent = b < 0 ? '' : `기호 ${b + 1}번`;
+  $('bN').textContent = b < 0 ? '기권' : state.cands[b];
+  el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip');
+}
+function drawBars(order, k) {
+  const { t, ab } = tally(order.slice(0, k));
+  const max = Math.max(1, ...t, ab), top = Math.max(...t);
+  document.querySelectorAll('.brow').forEach(r => {
+    const i = +r.dataset.i, v = i < 0 ? ab : t[i];
+    r.querySelector('.bar').style.width = (v / max * 100) + '%';
+    const vEl = r.querySelector('.v');
+    if (vEl.textContent !== String(v)) { vEl.textContent = v; r.classList.remove('bump'); void r.offsetWidth; r.classList.add('bump'); }
+    r.classList.toggle('lead', i >= 0 && top > 0 && v === top && t.filter(x => x === top).length === 1);
+  });
+  $('cDone').textContent = k;
+}
+// 개표 빠르기: 처음 몇 표는 천천히, 가운데는 빠르게, 마지막 몇 표는 다시 천천히(긴장감)
+function delayFor(i, n) {
+  if (i < 3) return 900;
+  const tail = Math.min(4, Math.max(1, Math.floor(n / 6)));
+  if (i >= n - tail) return 1500;
+  return Math.max(220, 650 - i * 25);
+}
+function startCount() {
+  ensureAudio();
+  renderCount();
+  const order = shuffle([...state.ballots]);
+  run = { order, i: 0, timer: 0, drum: null };
+  $('go').hidden = true; $('replay').hidden = true;
+  $('say').textContent = '개표를 시작합니다!';
+  const n = order.length, tail = Math.min(4, Math.max(1, Math.floor(n / 6)));
+  const stepOne = () => {
+    const i = run.i;
+    if (i >= n) { finale(); return; }
+    if (i === n - tail) {                                   // 마지막 몇 표: 어둡게, 북소리
+      $('stage').classList.add('suspense');
+      $('say').textContent = tail > 1 ? `마지막 ${tail}표!` : '마지막 한 표!'; $('say').classList.add('pulse');
+      run.drum = drumroll();
+    }
+    setBallot(order[i]); tick(order[i]);
+    run.i = i + 1; drawBars(order, run.i);
+    if (i >= 3 && i < n - tail) $('say').textContent = leaderSay(order, run.i);
+    run.timer = setTimeout(stepOne, delayFor(i + 1, n));
+  };
+  run.timer = setTimeout(stepOne, 900);
+}
+function leaderSay(order, k) {
+  const { t } = tally(order.slice(0, k)), top = Math.max(...t), who = t.map((v, i) => v === top ? i : -1).filter(i => i >= 0);
+  return who.length > 1 ? '접전입니다!' : `기호 ${who[0] + 1}번 ${state.cands[who[0]]} 앞서 갑니다`;
+}
+function stopRun() { if (run) { clearTimeout(run.timer); run.drum?.stop(); run = null; } }
+function finale() {
+  const drum = run?.drum; stopRun();
+  $('say').classList.remove('pulse');
+  $('say').textContent = '결과를 발표합니다…';
+  const d = drum || drumroll();
+  setTimeout(() => { d.stop(); reveal(); }, reduce() ? 300 : 1800);
+}
+function result() {
+  const { t } = tally();
+  const rank = state.cands.map((nm, i) => ({ nm, i, v: t[i] })).sort((a, b) => b.v - a.v);
+  return { t, rank };
+}
+function reveal() {
+  const { rank } = result();
+  drawBars(state.ballots, state.ballots.length);
+  $('cDone').textContent = state.ballots.length;
+  $('stage').classList.remove('suspense');
+  $('say').classList.remove('pulse'); $('say').textContent = '개표가 끝났습니다.';
+  $('skip').hidden = true; $('replay').hidden = false; $('go').hidden = true;
+  const v1 = rank[0].v, firstTie = rank.filter(r => r.v === v1);
+  const w = $('winner'); w.innerHTML = '';
+  const add = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; w.append(e); return e; };
+  let winners = [];
+  if (firstTie.length > 1) {
+    add('div', 'crown', '⚖️');
+    add('div', 'seat', '동 점');
+    add('div', 'wn', firstTie.map(r => r.nm).join(' · '));
+    add('div', 'wv', `${v1}표로 같습니다. 결선 투표가 필요합니다.`);
+    fanfare(true);
+  } else {
+    winners = [rank[0].i];
+    add('div', 'crown', '👑');
+    add('div', 'seat', state.seat === 'vice' ? '부 회 장' : '회 장');
+    add('div', 'wn', rank[0].nm);
+    add('div', 'wv', `기호 ${rank[0].i + 1}번 · ${v1}표`);
+    add('div', 'stamp', '당선');
+    if (state.seat === 'both' && rank.length > 1) {
+      const v2 = rank[1].v, secTie = rank.slice(1).filter(r => r.v === v2);
+      const s = add('div', 'sub', '');
+      if (secTie.length > 1) s.textContent = `부회장: ${secTie.map(r => r.nm).join(' · ')} 동점(${v2}표) — 결선 투표가 필요합니다`;
+      else { s.append('부회장 '); const b = document.createElement('b'); b.textContent = rank[1].nm; s.append(b, ` (기호 ${rank[1].i + 1}번 · ${v2}표)`); winners.push(rank[1].i); }
+    }
+    fanfare(false);
+    confetti();
+  }
+  document.querySelectorAll('.brow').forEach(r => { const i = +r.dataset.i; r.classList.toggle('win', winners.includes(i) || (firstTie.length > 1 && firstTie.some(x => x.i === i))); r.classList.toggle('dim', !(winners.includes(i) || (firstTie.length > 1 && firstTie.some(x => x.i === i)))); });
+  const row = document.createElement('div'); row.className = 'row';
+  const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'sbtn'; b1.textContent = '득표 결과 보기';
+  b1.addEventListener('click', () => { w.hidden = true; stopConfetti(); $('say').textContent = '개표가 끝났습니다.'; });
+  const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'sbtn'; b2.textContent = '결과 복사';
+  b2.addEventListener('click', copyResult);
+  row.append(b1, b2); w.append(row);
+  w.hidden = false; b1.focus({ preventScroll: true });
+}
+async function copyResult() {
+  const { rank } = result(), ab = state.ballots.filter(b => b < 0).length;
+  const lines = [`${titleText()} (${SEAT[state.seat]}) 개표 결과`, `투표 ${state.ballots.length}명`, ...rank.map(r => `${rank.findIndex(x => x.v === r.v) + 1}위\t기호 ${r.i + 1}번\t${r.nm}\t${r.v}표`)];
+  if (ab) lines.push(`기권\t\t\t${ab}표`);
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); } catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('결과를 복사했습니다.');
+}
+$('go').addEventListener('click', startCount);
+$('replay').addEventListener('click', startCount);
+$('skip').addEventListener('click', () => { ensureAudio(); stopRun(); reveal(); });
+$('toVote').addEventListener('click', () => { stopRun(); stopConfetti(); show('vote'); });
+$('newElec').addEventListener('click', () => { $('ovNew').showModal(); $('newNo').focus(); });
+const closeNew = () => $('ovNew').close();
+$('newNo').addEventListener('click', closeNew);
+$('ovNew').addEventListener('cancel', e => { e.preventDefault(); closeNew(); });
+$('ovNew').addEventListener('click', e => { if (e.target === $('ovNew')) closeNew(); });
+$('newYes').addEventListener('click', () => { stopRun(); stopConfetti(); state.ballots = []; closeNew(); show('setup'); });
+$('sound').addEventListener('click', () => { state.sound = !state.sound; save(); soundBtn(); if (!state.sound) run?.drum?.stop(); });
+function soundBtn() { $('sound').setAttribute('aria-pressed', state.sound); $('sound').textContent = state.sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; }
+
+// ── 소리 (파일 없이 Web Audio로 만듦: 인터넷 없어도 됨)
+let ac = null;
+function ensureAudio() {
+  try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+}
+function tone(f, t0, dur, type = 'sine', vol = .15) {
+  if (!ac || !state.sound) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + .02);
+}
+function beep(f, dur) { ensureAudio(); if (ac) tone(f, ac.currentTime, dur, 'sine', .12); }
+function tick(b) { if (ac) tone(b < 0 ? 330 : 520 + (b % 5) * 60, ac.currentTime, .09, 'triangle', .14); }
+let noiseBuf = null;
+function drumroll() {
+  if (!ac || !state.sound) return { stop() {} };
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * .08, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length / 4)); }
+  const out = ac.createGain(); out.gain.value = .0001; out.connect(ac.destination);
+  out.gain.exponentialRampToValueAtTime(.5, ac.currentTime + 2.5);
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .8; f.connect(out);
+  let alive = true, next = ac.currentTime;
+  const iv = setInterval(() => {                           // 조금 앞서 북 치는 소리를 예약
+    while (alive && next < ac.currentTime + .2) {
+      const s = ac.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = .9 + Math.random() * .2;
+      s.connect(f); s.start(next); next += .045;
+    }
+  }, 60);
+  return { stop() { if (!alive) return; alive = false; clearInterval(iv); out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(.0001, ac.currentTime, .05); } };
+}
+function fanfare(tie) {
+  if (!ac || !state.sound) return;
+  const t = ac.currentTime + .05;
+  if (tie) { [392, 370, 349].forEach((f, k) => tone(f, t + k * .32, .4, 'triangle', .16)); return; }
+  // 심벌(잡음) + 빰빠밤~
+  const s = ac.createBufferSource(), len = ac.sampleRate * 1.2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len / 5));
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5000; const g = ac.createGain(); g.gain.value = .25;
+  s.buffer = buf; s.connect(hp).connect(g).connect(ac.destination); s.start(t);
+  [[523, 0, .18], [523, .2, .18], [523, .4, .18], [659, .62, .5], [523, .9, .2], [659, 1.12, .2], [784, 1.34, 1.2]].forEach(([f, at, du]) => { tone(f, t + at, du, 'sawtooth', .07); tone(f / 2, t + at, du, 'triangle', .1); });
+  [523, 659, 784, 1047].forEach(f => tone(f, t + 1.34, 1.4, 'triangle', .06));
+}
+
+// ── 꽃가루 (움직임 줄이기 설정이면 생략)
+let cf = null;
+function confetti() {
+  if (reduce()) return;
+  stopConfetti();
+  const cv = $('confetti'), r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const cols = ['#ffd76a', '#ff6b6b', '#6bc5ff', '#7dffb0', '#c58bff', '#ffffff'];
+  const ps = Array.from({ length: 160 }, () => ({ x: r.width / 2 + (Math.random() - .5) * 120, y: r.height * .45, vx: (Math.random() - .5) * 900, vy: -Math.random() * 700 - 250, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - .5) * 12, c: cols[rand(cols.length)] }));
+  let last = performance.now(), t0 = last;
+  const loop = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    x.clearRect(0, 0, r.width, r.height);
+    ps.forEach(p => { p.vy += 900 * dt; p.vx *= .99; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.a))); x.restore(); });
+    if (now - t0 < 5000) cf = requestAnimationFrame(loop); else x.clearRect(0, 0, r.width, r.height);
+  };
+  cf = requestAnimationFrame(loop);
+}
+function stopConfetti() { if (cf) cancelAnimationFrame(cf); cf = null; const cv = $('confetti'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+
+// ── 화면 맞추기: 후보 단추와 개표 무대를 iPad 가로 한 화면에
+function fit() {
+  const two = document.documentElement.clientWidth > 860;
+  if (!$('pVote').hidden) {
+    const box = $('cands'), n = box.children.length;
+    const H = Math.max(260, innerHeight - box.getBoundingClientRect().top - scrollY - 80);
+    const W = box.clientWidth;
+    let best = { s: 0, c: 1 };
+    for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c), cw = (W - (c - 1) * 16) / c, ch = (H - (r - 1) * 16) / r; const s = Math.min(cw * .9, ch * .62); if (s > best.s + 1) best = { s, c }; }
+    box.style.setProperty('--cols', best.c);
+    box.style.setProperty('--s', Math.min(240, Math.floor(best.s)) + 'px');
+    box.style.setProperty('--cand-h', two ? H + 'px' : 'auto');
+  }
+  if (!$('pCount').hidden) {
+    const st = $('stage');
+    st.style.setProperty('--stage-h', two ? Math.max(420, innerHeight - st.getBoundingClientRect().top - scrollY - 20) + 'px' : 'auto');
+  }
+}
+let fitRaf = 0;
+addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); });
+
+soundBtn();
+show(state.phase);
+document.fonts?.ready.then(fit);
+</script>
+<script src="../copyright.js"></script>
+</body>
+</html>
