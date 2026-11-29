@@ -86,7 +86,8 @@ dialog.ov::backdrop{background:transparent}
 .done h2{margin:0;font-size:clamp(1.8rem,4vw,2.6rem)}
 .done p{margin:0;color:#dfe5fb;font-size:1.15rem}
 .done .redo{margin-top:4px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#dfe5fb;border-radius:999px;padding:8px 18px;font:inherit;font-weight:700;cursor:pointer}
-.done .redo span{display:inline-block;min-width:1.4em;font-variant-numeric:tabular-nums;opacity:.8}
+.done .auto{font-size:1rem;color:#b9c4ff}
+.done .auto b{display:inline-block;min-width:1.2em;font-size:1.5rem;color:#fff;font-variant-numeric:tabular-nums}
 .done .redo:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .done .btn{background:#fff;color:#1d2b5c;font-size:1.25rem;padding:13px 34px;margin-top:10px}
 @media (prefers-reduced-motion:no-preference){.done .ck{animation:pop .5s cubic-bezier(.2,.8,.3,1.4)}}
@@ -268,8 +269,8 @@ canvas.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:
   <div class="ck" aria-hidden="true">✔</div>
   <h2>투표가 끝났습니다!</h2>
   <p>고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.</p>
-  <button type="button" class="btn" id="next">다음 학생 투표하기</button>
-  <button type="button" class="redo" id="redo" hidden>잘못 눌렀어요 (다시 고르기) <span id="redoSec">5</span></button>
+  <p class="auto"><b id="redoSec">5</b>초 뒤 다음 학생 차례로 넘어갑니다.</p>
+  <button type="button" class="redo" id="redo">잘못 눌렀어요 (다시 고르기)</button>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
@@ -357,7 +358,9 @@ $('start').addEventListener('click', () => {
 
 // ── ② 투표
 function renderVote() {
-  $('cue').textContent = '뽑고 싶은 후보를 한 명 누르세요. 누르는 즉시 투표되고, 고른 후보는 화면에 나오지 않습니다.';
+  const full = state.voters && state.ballots.length >= state.voters;
+  $('cue').textContent = full ? `${state.voters}명이 모두 투표했습니다. 선생님은 아래 투표 마치기를 길게 눌러 개표하세요.`
+    : '뽑고 싶은 후보를 한 명 누르세요. 누르는 즉시 투표되고, 고른 후보는 화면에 나오지 않습니다.';
   $('vTitle').textContent = `${titleText()} · ${SEAT[state.seat]}`;
   $('vCount').textContent = state.ballots.length;
   $('vOf').textContent = state.voters ? ` / ${state.voters}명` : '명';
@@ -376,33 +379,29 @@ function renderVote() {
   });
 }
 // 후보를 누르면 확인 창 없이 곧바로 가림 화면으로: 고른 후보의 이름·번호·색이 화면에 나오지 않게
-const REDO_SEC = 5;
-let redoT = 0;
+// 5초 동안만 '다시 고르기'를 쓸 수 있고, 5초가 지나면 저절로 다음 학생 차례(후보 화면)로 넘어감
+const WAIT_SEC = 5;
+let waitT = 0;
 function castVote(i) {
   if (!$('done').hidden) return;
   state.ballots.push(i); save();
   $('vCount').textContent = state.ballots.length;
   beep(660, .08); setTimeout(() => beep(990, .12), 90);   // 어느 후보든 같은 소리
   const d = $('done'); d.hidden = false;
-  const nx = $('next'); nx.disabled = true;               // 두 번 눌러 다음 학생 차례를 건너뛰지 않게 잠깐 막음
   const full = state.voters && state.ballots.length >= state.voters;
   d.querySelector('p').textContent = full ? `${state.voters}명이 모두 투표했습니다. 선생님께 알려 주세요.` : '고른 후보는 비밀입니다. 다음 학생에게 넘겨 주세요.';
-  setTimeout(() => { nx.disabled = false; nx.focus(); }, 900);
-  // 잘못 누른 학생만 쓸 수 있게 5초 동안만 '다시 고르기'
-  const rd = $('redo'); let left = REDO_SEC;
-  rd.hidden = false; $('redoSec').textContent = left;
-  clearInterval(redoT);
-  redoT = setInterval(() => { left--; $('redoSec').textContent = left; if (left <= 0) hideRedo(); }, 1000);
+  let left = WAIT_SEC; $('redoSec').textContent = left;
+  clearInterval(waitT);
+  waitT = setInterval(() => { left--; $('redoSec').textContent = left; if (left <= 0) nextVoter(); }, 1000);
 }
-function hideRedo() { clearInterval(redoT); $('redo').hidden = true; }
+function nextVoter() { clearInterval(waitT); $('done').hidden = true; renderVote(); }
 $('redo').addEventListener('click', () => {
-  if ($('redo').hidden) return;
-  hideRedo();
+  if ($('done').hidden) return;
+  clearInterval(waitT);
   state.ballots.pop(); save();                            // 방금 넣은 한 표만 취소
   $('done').hidden = true; renderVote();
   toast('방금 표를 취소했습니다. 다시 골라 주세요.');
 });
-$('next').addEventListener('click', () => { hideRedo(); $('done').hidden = true; renderVote(); });
 
 // 투표 마치기: 길게 누르기(학생이 실수로 누르지 않게). 키보드는 Enter/Space로 바로 확인 창
 const hold = $('endHold'); let holdT = 0;
